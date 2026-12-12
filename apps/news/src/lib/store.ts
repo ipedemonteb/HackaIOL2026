@@ -44,17 +44,31 @@ async function readLines(file: string): Promise<string[]> {
   }
 }
 
-async function knownUrls(source: SourceId): Promise<Set<string>> {
-  const urls = new Set<string>()
+async function knownKeys(source: SourceId): Promise<Set<string>> {
+  const keys = new Set<string>()
   for (const line of await readLines(sourceFile(source))) {
     try {
       const record = JSON.parse(line) as NewsRecord
-      if (record.url) urls.add(record.url)
+      if (record.url) keys.add(`u:${record.url}`)
+      if (record.externalId) keys.add(`e:${record.externalId}`)
     } catch {
       // Ignorar una línea rota y seguir con el resto.
     }
   }
-  return urls
+  return keys
+}
+
+export async function knownExternalIds(source: SourceId): Promise<Set<string>> {
+  const ids = new Set<string>()
+  for (const line of await readLines(sourceFile(source))) {
+    try {
+      const record = JSON.parse(line) as NewsRecord
+      if (record.externalId) ids.add(record.externalId)
+    } catch {
+      // Ignorar una línea rota y seguir con el resto.
+    }
+  }
+  return ids
 }
 
 export async function appendRecords(
@@ -62,16 +76,19 @@ export async function appendRecords(
   records: NewsRecord[],
 ): Promise<{ added: number; skipped: number }> {
   await ensureDataDirs()
-  const seen = await knownUrls(source)
+  const seen = await knownKeys(source)
   const lines: string[] = []
   let skipped = 0
 
   for (const record of records) {
-    if (!record.url || seen.has(record.url)) {
+    const urlKey = record.url ? `u:${record.url}` : ''
+    const externalKey = record.externalId ? `e:${record.externalId}` : ''
+    if (!record.url || (urlKey && seen.has(urlKey)) || (externalKey && seen.has(externalKey))) {
       skipped += 1
       continue
     }
-    seen.add(record.url)
+    if (urlKey) seen.add(urlKey)
+    if (externalKey) seen.add(externalKey)
     lines.push(JSON.stringify(record))
   }
 

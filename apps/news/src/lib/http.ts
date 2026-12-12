@@ -8,6 +8,7 @@ interface RequestOptions {
   headers?: Record<string, string>
   timeoutMs?: number
   retries?: number
+  retryStatuses?: number[]
 }
 
 export function sleep(ms: number): Promise<void> {
@@ -15,7 +16,13 @@ export function sleep(ms: number): Promise<void> {
 }
 
 async function request(url: string, init: RequestInit, options: RequestOptions = {}): Promise<Response> {
-  const { ua = DEFAULT_UA, headers: extraHeaders = {}, timeoutMs = 20_000, retries = 2 } = options
+  const {
+    ua = DEFAULT_UA,
+    headers: extraHeaders = {},
+    timeoutMs = 20_000,
+    retries = 2,
+    retryStatuses = [],
+  } = options
   const headers = new Headers(init.headers)
   for (const [key, value] of Object.entries(extraHeaders)) headers.set(key, value)
   if (!headers.has('User-Agent')) headers.set('User-Agent', ua)
@@ -30,7 +37,7 @@ async function request(url: string, init: RequestInit, options: RequestOptions =
       })
       if (response.ok) return response
 
-      const retryable = response.status === 429 || response.status >= 500
+      const retryable = response.status === 429 || response.status >= 500 || retryStatuses.includes(response.status)
       if (!retryable || attempt >= retries) {
         throw new Error(`HTTP ${response.status} ${response.statusText} — ${url}`)
       }
@@ -54,6 +61,19 @@ export async function getJson<T>(url: string, options: RequestOptions = {}): Pro
 export async function getBuffer(url: string, options: RequestOptions = {}): Promise<Buffer> {
   const response = await request(url, { method: 'GET' }, options)
   return Buffer.from(await response.arrayBuffer())
+}
+
+export async function postJson<T>(url: string, body: unknown, options: RequestOptions = {}): Promise<T> {
+  const response = await request(
+    url,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+    },
+    options,
+  )
+  return (await response.json()) as T
 }
 
 export async function postForm(url: string, data: Record<string, string>, options: RequestOptions = {}): Promise<Response> {

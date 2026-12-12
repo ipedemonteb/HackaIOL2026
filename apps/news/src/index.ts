@@ -60,7 +60,7 @@ async function main(): Promise<void> {
   if (values.list) {
     console.log('Fuentes:')
     for (const source of sources) {
-      console.log(`  ${source.id.padEnd(9)} ${source.group.padEnd(9)} ${source.label}`)
+      console.log(`  ${source.id.padEnd(12)} ${source.group.padEnd(9)} ${source.label}`)
     }
     console.log(`\nGrupos: ${GROUPS.join(', ')}`)
     return

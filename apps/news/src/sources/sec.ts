@@ -7,7 +7,7 @@ import type { NewsRecord, Source } from '../types.ts'
 
 const TICKERS_URL = 'https://www.sec.gov/files/company_tickers.json'
 const FORMS = new Set(['10-K', '20-F', '10-Q', '8-K', '6-K'])
-const DAYS = 180
+const DAYS = 365
 const MAX_PER_COMPANY = 5
 
 interface SecTicker {

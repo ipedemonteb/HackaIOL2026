@@ -7,6 +7,7 @@ export async function pdfToText(data: Uint8Array): Promise<string> {
     useWorkerFetch: false,
     isEvalSupported: false,
     disableFontFace: true,
+    verbosity: 0,
   }).promise
 
   const pages: string[] = []

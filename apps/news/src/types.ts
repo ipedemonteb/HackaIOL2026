@@ -1,4 +1,4 @@
-export type SourceId = 'ambito' | 'lanacion' | 'cnbc' | 'iol' | 'ppi' | 'cnv' | 'sec'
+export type SourceId = 'ambito' | 'lanacion' | 'cnbc' | 'byma-notices' | 'iol' | 'ppi' | 'cnv' | 'byma' | 'sec'
 export type SourceGroup = 'media' | 'research' | 'official'
 export type NewsKind = 'medio' | 'documento'
 

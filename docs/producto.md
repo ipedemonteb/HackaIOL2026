@@ -171,10 +171,10 @@ Todo gratis: server en Render, embeddings por API en Cloudflare, actualización 
 ### Datos y técnica
 - [ ] ¿Qué emisores cargamos primero? Depende del tema de la demo. ¿Cómo bajamos los documentos de CNV/BYMA y de los bonos (no tienen una API como la SEC)?
 - [ ] ¿Con qué contacto nos identificamos ante la SEC? **Bloquea la descarga de balances** (error 403 sin él). Va en `.env`.
-- [x] ¿Dónde deployamos? Render, con los embeddings por API. Ver `deploy.md`.
+- [x] ¿Dónde deployamos? Render, con los embeddings por API. Ver `deploy.md`. Se evaluó Cloud Run como alternativa (requiere cuenta con tarjeta).
 - [x] ¿Cómo protegemos las tools que usan IOL en el deploy? Con una clave del equipo (`TEAM_KEY`). Como producto, cada usuario entraría con su cuenta.
-- [x] ¿Cada cuánto se actualiza? Noticias cada 15 minutos (en el server) y documentos una vez por día (en GitHub Actions).
-- [ ] ¿Cuántos meses de avisos cargamos? Sugerencia: 6.
+- [x] ¿Cada cuánto se actualiza? Noticias cada 15 minutos (en el server), SEC cada hora respetando su límite de pedidos y documentos una vez por día (en GitHub Actions).
+- [x] ¿Cuántos meses de avisos cargamos? 12 (1 año).
 - [ ] ¿Qué medios? Sugerencia: Ámbito, La Nación y CNBC. Si sobra tiempo, Infobae, Clarín y la Reserva Federal.
 
 ### Demo y equipo

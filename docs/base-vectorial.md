@@ -14,7 +14,7 @@
 | Noticias de medios | `medio` | Título y resumen corto | La nota completa: no la guardamos, aunque esté disponible |
 
 - **Activos:** cualquiera que opere IOL: acciones, CEDEARs, bonos, ONs, letras, ETFs, fondos. **Empezar con 5 de tipos distintos** (ej. un CEDEAR, una acción argentina, un bono) y probar todo el recorrido antes de sumar el resto.
-- **Período:** el último balance anual de cada empresa y, como sugerencia, 6 meses de avisos.
+- **Período:** el último balance anual de cada empresa y, como sugerencia, 1 año de avisos.
 - **Idioma:** el original, sin traducir. El modelo busca en español sobre textos en inglés.
 - **Formato:** HTML o texto antes que PDF, porque separar secciones de un PDF es mucho más difícil.
 
@@ -138,8 +138,8 @@ Lo ya cargado no se recalcula: una corrección sale como documento nuevo, con ot
 |---|---|---|
 | 10-K / 20-F | Solo el último por empresa | Misma `fuente` y ticker, con `fecha` anterior a la del nuevo |
 | Estados contables anuales y memoria (CNV) | Solo los últimos por empresa | Igual que el 10-K, pero con `seccion != 'aviso'` |
-| 8-K / 6-K | 6 meses | Por `fecha` |
-| Hechos relevantes (CNV/BYMA) | 6 meses | Por `fecha`, con `seccion = 'aviso'` |
+| 8-K / 6-K | 1 año | Por `fecha` |
+| Hechos relevantes (CNV/BYMA) | 1 año | Por `fecha`, con `seccion = 'aviso'` |
 | Prospectos y condiciones de emisión | Mientras el activo esté vigente | Por `link`, cuando vencen todos los activos que cubre |
 | Noticias | 30 días | Por `fecha` |
 | Fichas | La versión actual | Se pisan por `id` con `mergeInsert` |
