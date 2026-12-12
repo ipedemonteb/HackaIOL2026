@@ -15,7 +15,7 @@ const REGISTRO = 'iol:cliente' // nuestro registro en IOL, compartido por todas 
 
 const EQUIPO = 'iol:equipo'
 
-type Datos = { tokens?: OAuthTokens; verifier?: string }
+type Datos = { tokens?: OAuthTokens; verifier?: string; renovado?: number }
 
 export class IolLoginRequired extends Error {
   constructor() {
@@ -74,7 +74,7 @@ export class SesionIol {
     clientInformation: () => leer<OAuthClientInformationMixed>(REGISTRO),
     saveClientInformation: (client) => guardar(REGISTRO, client),
     tokens: () => this.datos.tokens,
-    saveTokens: (tokens) => this.guardar({ tokens }),
+    saveTokens: (tokens) => this.guardar({ tokens, renovado: Date.now() }),
     redirectToAuthorization: (url) => void (this.authUrl = url),
     saveCodeVerifier: (verifier) => this.guardar({ verifier }),
     codeVerifier: () => {
@@ -82,8 +82,10 @@ export class SesionIol {
       return this.datos.verifier
     },
     invalidateCredentials: (scope) => {
-      if (scope === 'all' || scope === 'client') borrar(REGISTRO)
-      if (scope === 'all' || scope === 'tokens') this.guardar({ tokens: undefined })
+      // El registro es compartido: borrarlo deslogueaba a todos por el error de una sola sesión.
+      // Si otro pedido acaba de renovar los tokens, el rechazo era del refresh viejo: no se borran.
+      const recien = Date.now() - (this.datos.renovado ?? 0) < 30_000
+      if (scope !== 'verifier' && !recien) this.guardar({ tokens: undefined })
       if (scope === 'all' || scope === 'verifier') this.guardar({ verifier: undefined })
     },
   }
@@ -91,6 +93,7 @@ export class SesionIol {
   private transport = () => new StreamableHTTPClientTransport(SERVER, { authProvider: this.provider })
 
   private async connect(): Promise<Client> {
+    this.authUrl = undefined // si no, un error de red viejo se confundía con "sesión vencida"
     const c = new Client({ name: 'raglaton', version: '0.1.0' })
     await c.connect(this.transport()) // sin tokens válidos tira UnauthorizedError y deja authUrl
     c.onclose = () => this.client === c && (this.client = undefined)

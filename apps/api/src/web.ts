@@ -5,7 +5,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { Ajena, canastaDe, canastasDe, Rechazo, type Canasta } from './canasta.ts'
 import { buscar, DATOS_DE_PRUEBA, novedades, type Fragmento } from './evidencia.ts'
 import { buscarInstrumento, vigentes, type Instrumento } from './instrumentos.ts'
-import { IolLoginRequired, iolMcp, iolStatus, nuevaSesion, sesionDeToken, type SesionIol } from './iol-mcp.ts'
+import { conSesion, equipo, IolLoginRequired, iolMcp, iolStatus, nuevaSesion, sesionDeToken, type SesionIol } from './iol-mcp.ts'
 import { PUBLIC_URL, WEB_URL } from './config.ts'
 import { combinar } from './mcp.ts'
 import { cotizar } from './mercado.ts'
@@ -49,6 +49,14 @@ const fragmento = ({ id, tickers, tipo, fuente, seccion, fecha, link, titulo, te
 const canasta = ({ dueno: _, ...c }: Canasta) => c
 
 export const web = new Hono()
+
+// Market data: con la cuenta del equipo; si no está vinculada, con la de quien está logueado.
+for (const ruta of ['/instrumentos/:ticker', '/cotizaciones', '/historico']) {
+  web.use(ruta, async (c, next) => {
+    const propia = sesionDe(c)
+    return !equipo.vinculada && propia?.vinculada ? conSesion(propia, next) : next()
+  })
+}
 
 web.get('/estado', async (c) => c.json({ datos_de_prueba: DATOS_DE_PRUEBA, iol_equipo: (await iolStatus()).connected }))
 
@@ -172,7 +180,13 @@ web.get('/cartera', async (c) => {
 
 web.onError((err, c) => {
   if (err instanceof NoLogueado) return c.json({ error: err.message }, 401)
-  if (err instanceof IolLoginRequired) return c.json({ error: 'Tu sesión de IOL venció. Volvé a entrar.' }, 401)
+  if (err instanceof IolLoginRequired) {
+    // En rutas públicas falta la cuenta del equipo, no es la sesión de quien mira
+    const privada = ['/api/cartera', '/api/canasta'].some((r) => c.req.path.startsWith(r))
+    return privada
+      ? c.json({ error: 'Tu sesión de IOL venció. Volvé a entrar.' }, 401)
+      : c.json({ error: 'Precios de IOL no disponibles: la cuenta del equipo no está vinculada.' }, 503)
+  }
   if (err instanceof Ajena) return c.json({ error: err.message }, 403)
   if (err instanceof Rechazo) return c.json({ error: err.message }, 404)
   console.error(err)
