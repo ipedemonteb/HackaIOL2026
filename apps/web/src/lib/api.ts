@@ -47,6 +47,8 @@ export type Prueba = {
   fuente: string
   fecha: string
   link: string
+  /** La empresa tiene un balance más nuevo que el de la cita */
+  posterior?: { aviso: string; titulo: string; link: string }
 }
 
 export type Evento = {

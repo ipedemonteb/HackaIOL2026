@@ -22,7 +22,7 @@ GitHub Actions (cada día) ─────┼──► Postgres de Render ──
 | Embeddings | Cloudflare Workers AI, `@cf/google/embeddinggemma-2` | 10.000 neuronas/día; gasta 154 por millón de tokens, unos 65 millones de tokens/día |
 | Carga inicial | Una Mac, una vez | - |
 | Documentos nuevos | GitHub Actions, una vez por día | Sin límite de minutos en repos públicos |
-| Base vectorial | El mismo Postgres de Render, con `pgvector` (tabla `fragmentos`) | Ocupa entre 35 y 70 MB de 1 GB. Que el plan gratis permita `pgvector`: **sin verificar** |
+| Base vectorial | El mismo Postgres de Render, con `pgvector` (tabla `fragmentos`) | Ocupa entre 35 y 70 MB de 1 GB. El plan gratis permite `pgvector` |
 | Sesiones, canastas y órdenes | Postgres de Render | 1 GB, una base por cuenta, **vence a los 30 días** |
 | Noticias | El server, cada 15 min | No usan vectores |
 
@@ -105,6 +105,6 @@ Los deploys siguientes son manuales, desde el panel de Render. Un reinicio no bo
 - [ ] Vincular la cuenta del equipo
 - [ ] Monitor externo para que no se duerma
 - [x] El server busca en Postgres con `pgvector`
-- [ ] Carga inicial: `VECTOR_DATABASE_URL` (External Database URL de Render) en `.env` y `pnpm --filter api cargar`. Antes de deployar
+- [x] Carga inicial: `VECTOR_DATABASE_URL` (External Database URL de Render) en `.env` y `pnpm --filter api cargar`. Antes de deployar
 - [ ] Noticias cada 15 min en el server
 - [ ] Action diario de documentos

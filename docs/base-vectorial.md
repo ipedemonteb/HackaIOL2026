@@ -154,4 +154,5 @@ await tabla.delete(`fuente = '10-K' AND array_has(tickers, 'VST') AND fecha < '2
 - **A probar:** `array_has` sobre `tickers`. Si falla, buscar los `link` viejos de la empresa y borrar por `link`.
 - Las canastas no se rompen: guardan su propia copia de la cita, la fecha y el link.
 - `optimize()` una vez por día compacta los archivos y limpia versiones viejas. Con pocos miles de filas no hace falta índice vectorial.
-- La carga actual conserva dos balances por empresa: el último anual, que es el más completo, y el último trimestral.
+- **La carga actual conserva dos balances por empresa, vengan de BYMA o de la SEC:** el último anual, que es el más completo, y el último trimestral (`corpus.ts`). Un 6-K cuenta como balance si repite al menos 15 veces la misma fecha de cierre; el período va al final del `titulo`.
+- **Si la cita sale de un balance y hay uno posterior, se avisa con el link y no se bloquea** (`conPosterior` en `evidencia.ts`).

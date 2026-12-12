@@ -19,6 +19,9 @@ export type Fragmento = {
   texto: string
 }
 
+/** Período de un balance (AAAA-MM-DD), al final del título. Los demás documentos no tienen */
+export const periodoDe = (titulo: string) => titulo.match(/Estados Contables (\d{4}-\d{2}-\d{2})$/)?.[1]
+
 export type Filtros = { tickers?: string[]; desde?: string; hasta?: string }
 
 let conexion: postgres.Sql | undefined
@@ -90,4 +93,29 @@ export async function novedades(tipo: 'documento' | 'medio', filtros: Filtros = 
 export async function obtener(id: string): Promise<Fragmento | undefined> {
   const sql = base()
   return (await sql<Fragmento[]>`select ${columnas(sql)} from fragmentos where id = ${id}`)[0]
+}
+
+export type Posterior = { aviso: string; titulo: string; link: string }
+
+/** Si un texto sale de un balance y la empresa tiene uno posterior, lo agrega como `posterior`. Avisa, no bloquea. */
+export async function conPosterior<T extends { titulo: string } & ({ ticker: string } | { tickers: string[] })>(
+  items: T[],
+): Promise<(T & { posterior?: Posterior })[]> {
+  const tickerDe = (x: T) => ('ticker' in x ? x.ticker : x.tickers[0]!)
+  const tickers = [...new Set(items.filter((x) => periodoDe(x.titulo)).map(tickerDe))]
+  if (!tickers.length) return items
+  const sql = base()
+  const balances = await sql<{ ticker: string; titulo: string; link: string }[]>`
+    select distinct on (tickers[1]) tickers[1] as ticker, titulo, link from fragmentos
+    where tipo = 'documento' and tickers && ${tickers}::text[] and titulo ~ 'Estados Contables [0-9-]{10}$'
+    order by tickers[1], right(titulo, 10) desc, fecha desc`
+  const ultimos = new Map(balances.map((b) => [b.ticker, b]))
+  return items.map((x) => {
+    const ultimo = ultimos.get(tickerDe(x))
+    const [suyo, nuevo] = [periodoDe(x.titulo), ultimo && periodoDe(ultimo.titulo)]
+    if (!suyo || !nuevo || nuevo <= suyo) return x
+    const dia = (p: string) => p.split('-').reverse().join('/')
+    const aviso = `Es del balance al ${dia(suyo)}. Hay uno posterior, al ${dia(nuevo)}.`
+    return { ...x, posterior: { aviso, titulo: ultimo!.titulo, link: ultimo!.link } }
+  })
 }

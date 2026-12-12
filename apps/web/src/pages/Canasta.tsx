@@ -325,6 +325,12 @@ function PruebaCita({ prueba: p, nueva }: { prueba: Prueba; nueva: boolean }) {
           <time dateTime={p.fecha}>{fmtFecha(p.fecha)}</time>
           {p.link ? <LinkFuente href={p.link}>Abrir documento</LinkFuente> : null}
         </Meta>
+        {p.posterior ? (
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-aviso">
+            {p.posterior.aviso}
+            <LinkFuente href={p.posterior.link}>Ver el posterior</LinkFuente>
+          </p>
+        ) : null}
       </figcaption>
     </figure>
   )

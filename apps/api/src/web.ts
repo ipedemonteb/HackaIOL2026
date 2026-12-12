@@ -3,7 +3,7 @@
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { Ajena, canastaDe, canastasDe, Rechazo, type Canasta } from './canasta.ts'
-import { buscar, DATOS_DE_PRUEBA, novedades, type Fragmento } from './evidencia.ts'
+import { buscar, conPosterior, DATOS_DE_PRUEBA, novedades, type Fragmento } from './evidencia.ts'
 import { buscarInstrumento, vigentes, type Instrumento } from './instrumentos.ts'
 import { conSesion, equipo, IolLoginRequired, iolMcp, iolStatus, nuevaSesion, sesionDeToken, type SesionIol } from './iol-mcp.ts'
 import { PUBLIC_URL, WEB_URL } from './config.ts'
@@ -173,7 +173,12 @@ web.get('/canastas', (c) => {
   })
 })
 
-web.get('/canasta/:id', (c) => c.json(canasta(canastaDe(c.req.param('id'), usuario(c).usuario))))
+web.get('/canasta/:id', async (c) => {
+  const { pruebas, ...resto } = canasta(canastaDe(c.req.param('id'), usuario(c).usuario))
+  // Si la base de documentos no responde, la canasta se ve igual, sin el aviso
+  const conAviso = await conPosterior(pruebas).catch((err) => (console.error('Sin aviso de balance posterior:', err), pruebas))
+  return c.json({ ...resto, pruebas: conAviso })
+})
 
 web.get('/cartera', async (c) => {
   const { sesion } = usuario(c)

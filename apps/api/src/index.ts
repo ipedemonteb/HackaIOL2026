@@ -69,7 +69,7 @@ app.get('/ordenes/:id', (c) => {
     pagina(html`<h1>${o.side === 'buy' ? 'Comprar' : 'Vender'} ${o.asset} (${o.market})</h1>
 <p>${o.type === 'market' ? 'A precio de mercado' : html`Límite ${o.limit_price}`} · ${o.quantity != null ? html`${o.quantity} unidades` : html`monto ${o.amount}`} · plazo ${o.settlement_term.toUpperCase()}</p>
 <h2>Costos estimados por IOL</h2>${costos}
-${p.citas.length ? html`<h2>Pruebas</h2>${p.citas.map((ci) => html`<blockquote>"${ci.cita}"<br><small>${ci.titulo} · ${ci.fuente}, ${ci.fecha} · <a href="${ci.link}">documento</a></small></blockquote>`)}` : ''}
+${p.citas.length ? html`<h2>Pruebas</h2>${p.citas.map((ci) => html`<blockquote>"${ci.cita}"<br><small>${ci.titulo} · ${ci.fuente}, ${ci.fecha} · <a href="${ci.link}">documento</a></small>${ci.posterior ? html`<br><small>⚠️ ${ci.posterior.aviso} <a href="${ci.posterior.link}">Ver el posterior</a></small>` : ''}</blockquote>`)}` : ''}
 <form method="post" action="/api/ordenes/${p.id}/confirmar"><button style="font-size:1.1rem;padding:.6rem 1.2rem">Confirmar orden</button></form>
 <p><small>Vence ${new Date(p.vence).toLocaleTimeString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}. Si no confirmás, no se envía nada.</small></p>`),
   )

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { guardar, leerTodos } from './almacen.ts'
 import { buscarInstrumento } from './instrumentos.ts'
-import { obtener, type Fragmento } from './evidencia.ts'
+import { obtener, type Fragmento, type Posterior } from './evidencia.ts'
 
 /** Error esperable, con un motivo que la IA le puede contar al usuario */
 export class Rechazo extends Error {}
@@ -12,6 +12,8 @@ export type Prueba = Pick<Fragmento, 'titulo' | 'fuente' | 'fecha' | 'link'> & {
   nombre: string
   relacion: Relacion
   cita: string
+  /** Se calcula al mostrar (conPosterior), no se guarda en la canasta: puede salir otro balance después */
+  posterior?: Posterior
 }
 export type Evento = { hora: string; tipo: 'agregada' | 'rechazada' | 'orden_preparada'; ticker: string | null; detalle: string }
 export type Canasta = {
