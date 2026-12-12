@@ -12,7 +12,21 @@ export type Prueba = Pick<Fragmento, 'titulo' | 'fuente' | 'fecha' | 'link'> & {
   relacion: Relacion
   cita: string
 }
-export type Canasta = { id: string; pruebas: Prueba[] }
+export type Evento = { hora: string; tipo: 'agregada' | 'rechazada' | 'orden_preparada'; ticker: string | null; detalle: string }
+export type Canasta = {
+  id: string
+  /** La idea del usuario, en sus palabras, si la IA la mandó */
+  idea: string | null
+  creada: string
+  actualizada: string
+  pruebas: Prueba[]
+  eventos: Evento[]
+  /** Cuenta de IOL (sub) del primero que la abrió logueado en la web */
+  dueno?: string
+}
+
+/** La canasta existe pero es de otra persona */
+export class Ajena extends Error {}
 
 // En memoria: se pierde al reiniciar el servidor
 const canastas = new Map<string, Canasta>()
@@ -42,26 +56,56 @@ export function verCanasta(id: string): Canasta {
   return canasta
 }
 
+export function anotar(canasta: Canasta, evento: Omit<Evento, 'hora'>) {
+  canasta.actualizada = new Date().toISOString()
+  canasta.eventos.push({ hora: canasta.actualizada, ...evento })
+}
+
+/** Para la web: el primer usuario logueado que la abre queda como dueño */
+export function canastaDe(id: string, usuario: string): Canasta {
+  const canasta = verCanasta(id)
+  canasta.dueno ??= usuario
+  if (canasta.dueno !== usuario) throw new Ajena('Esta canasta es de otra persona.')
+  return canasta
+}
+
+export const canastasDe = (usuario: string) =>
+  [...canastas.values()].filter((c) => c.dueno === usuario).sort((a, b) => b.actualizada.localeCompare(a.actualizada))
+
 export async function agregar(datos: {
   canastaId?: string
+  idea?: string
   ticker: string
   relacion: Relacion
   fragmentoId: string
   cita: string
 }): Promise<Canasta> {
-  const instrumento = buscarInstrumento(datos.ticker)
-  if (!instrumento) throw new Rechazo(`${datos.ticker} no está cargado.`)
+  const existente = datos.canastaId ? verCanasta(datos.canastaId) : undefined
+  let fragmento: Fragmento | undefined
+  let instrumento
+  try {
+    instrumento = buscarInstrumento(datos.ticker)
+    if (!instrumento) throw new Rechazo(`${datos.ticker} no está cargado.`)
+    fragmento = await obtener(datos.fragmentoId)
+    verificarCita(fragmento, instrumento.ticker, datos.cita)
+  } catch (err) {
+    if (existente && err instanceof Rechazo) {
+      anotar(existente, { tipo: 'rechazada', ticker: datos.ticker.toUpperCase(), detalle: err.message })
+    }
+    throw err
+  }
   const { ticker, nombre } = instrumento
-  const fragmento = await obtener(datos.fragmentoId)
-  verificarCita(fragmento, ticker, datos.cita)
   const { titulo, fuente, fecha, link } = fragmento!
 
-  const canasta = datos.canastaId
-    ? verCanasta(datos.canastaId)
-    : { id: randomBytes(6).toString('base64url'), pruebas: [] }
+  const ahora = new Date().toISOString()
+  const canasta: Canasta = existente ?? {
+    id: randomBytes(6).toString('base64url'), idea: null, creada: ahora, actualizada: ahora, pruebas: [], eventos: [],
+  }
+  if (datos.idea?.trim()) canasta.idea = datos.idea.trim()
   const cita = normalizar(datos.cita)
   canasta.pruebas = canasta.pruebas.filter((p) => !(p.ticker === ticker && p.link === link && p.cita === cita))
   canasta.pruebas.push({ ticker, nombre, relacion: datos.relacion, cita, titulo, fuente, fecha, link })
+  anotar(canasta, { tipo: 'agregada', ticker, detalle: `${datos.relacion}: "${cita.slice(0, 120)}${cita.length > 120 ? '…' : ''}" (${titulo})` })
   canastas.set(canasta.id, canasta)
   return canasta
 }

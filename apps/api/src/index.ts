@@ -5,11 +5,12 @@ import { Hono } from 'hono'
 import { basicAuth } from 'hono/basic-auth'
 import { html } from 'hono/html'
 import { HTTPException } from 'hono/http-exception'
-import { claveValida, PUBLIC_URL } from './config.ts'
+import { claveValida, PUBLIC_URL, WEB_URL } from './config.ts'
 import { finishLogin, IolLoginRequired, iolMcp, iolStatus, loginUrl } from './iol-mcp.ts'
 import { confirmarOrden, ordenPendiente } from './ordenes.ts'
-import { Rechazo, verCanasta } from './canasta.ts'
+import { Rechazo } from './canasta.ts'
 import { manejarMcp } from './mcp.ts'
+import { web } from './web.ts'
 
 const app = new Hono().basePath('/api')
 
@@ -23,7 +24,8 @@ app.post('/mcp', async (c) => {
 })
 app.on(['GET', 'DELETE'], '/mcp', (c) => c.json({ error: 'Usar POST' }, 405, { Allow: 'POST' }))
 
-app.get('/canasta/:id', (c) => c.json(verCanasta(c.req.param('id'))))
+// Rutas de la web: públicas y las de cada usuario logueado con IOL
+app.route('/', web)
 
 // El navegador pide usuario (cualquiera) y contraseña (TEAM_KEY)
 const equipo = basicAuth({ verifyUser: (_usuario, clave) => claveValida(clave) })
@@ -37,8 +39,10 @@ app.get('/iol/login', equipo, async (c) => {
 app.get('/iol/callback', async (c) => {
   const code = c.req.query('code')
   if (!code) return c.text(`IOL no devolvió code: ${c.req.query('error') ?? ''}`, 400)
-  await finishLogin(code, c.req.query('state'))
-  return c.text('IOL vinculado. Ya podés cerrar esta pestaña.')
+  // Callback único: sirve para la cuenta del equipo y para "Entrar con IOL" de cada usuario
+  const sesion = await finishLogin(code, c.req.query('state'))
+  if (sesion.equipo) return c.text('IOL vinculado. Ya podés cerrar esta pestaña.')
+  return c.redirect(`${WEB_URL}${sesion.volver}`)
 })
 app.get('/iol/portfolio', equipo, async (c) => c.json(await iolMcp('get_portfolio', { currency: c.req.query('currency') ?? 'ARS' })))
 

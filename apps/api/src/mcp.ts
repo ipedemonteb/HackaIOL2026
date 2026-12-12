@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod'
 import { cotizar, IOL_DE_PRUEBA, prepararOrden, type Operable } from './broker.ts'
-import { agregar, Rechazo, verCanasta } from './canasta.ts'
+import { agregar, anotar, Rechazo, verCanasta } from './canasta.ts'
 import { WEB_URL } from './config.ts'
 import { buscar, DATOS_DE_PRUEBA, novedades, type Fragmento } from './evidencia.ts'
 import { registrarMercado } from './mercado.ts'
@@ -51,7 +51,7 @@ async function precio(i: Instrumento) {
 }
 
 /** Tickers que aparecen bien ubicados en alguna de las listas, o en varias (reciprocal rank fusion) */
-function combinar(...listas: Fragmento[][]): string[] {
+export function combinar(...listas: Fragmento[][]): string[] {
   const puntos = new Map<string, number>()
   for (const lista of listas) {
     const tickers = [...new Set(lista.flatMap((f) => f.tickers))]
@@ -189,6 +189,7 @@ function crearServidor(operar: boolean) {
         'Si la rechaza, contale el motivo al usuario. Devuelve la canasta completa y un link para verla.',
       inputSchema: {
         canasta_id: z.string().optional().describe('El que devolvió la primera llamada. Omitilo solo para crear una canasta nueva'),
+        idea: z.string().max(200).optional().describe('La idea o tema del usuario en una frase, con sus palabras. Mandala al crear la canasta'),
         ticker,
         relacion: z.enum(['a favor', 'en contra']).describe('Si la cita va a favor o en contra de la idea del usuario'),
         fragmento_id: z.string().describe('El fragmento_id que devolvió buscar_evidencia o ultimas_novedades'),
@@ -196,10 +197,9 @@ function crearServidor(operar: boolean) {
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    ({ canasta_id, ticker, relacion, fragmento_id, cita }) =>
+    ({ canasta_id, idea, ticker, relacion, fragmento_id, cita }) =>
       responder(DATOS_DE_PRUEBA, async () => {
-        const { ticker: t } = cargado(ticker)
-        const canasta = await agregar({ canastaId: canasta_id, ticker: t, relacion, fragmentoId: fragmento_id, cita })
+        const canasta = await agregar({ canastaId: canasta_id, idea, ticker, relacion, fragmentoId: fragmento_id, cita })
         return { canasta_id: canasta.id, link: `${WEB_URL}/canasta/${canasta.id}`, pruebas: canasta.pruebas }
       }),
   )
@@ -224,9 +224,10 @@ function crearServidor(operar: boolean) {
     },
     ({ canasta_id, ordenes }) =>
       responder(DATOS_DE_PRUEBA || IOL_DE_PRUEBA, async () => {
-        const { pruebas } = verCanasta(canasta_id)
+        const canasta = verCanasta(canasta_id)
+        const { pruebas } = canasta
         // Primero se controla todo: si una no cumple, no se prepara ninguna
-        const listas = ordenes.map(({ ticker, monto }) => {
+        const controlar = () => ordenes.map(({ ticker, monto }) => {
           const i = cargado(ticker)
           const citas = pruebas.filter((p) => p.ticker === i.ticker)
           if (!citas.length) {
@@ -240,8 +241,15 @@ function crearServidor(operar: boolean) {
           if (!vigentes().includes(i)) throw new Rechazo(`${i.nombre} ya cerró.`)
           return { i, monto, citas }
         })
-        if (new Set(listas.map(({ i }) => i.ticker)).size < listas.length) {
-          throw new Rechazo('Hay un ticker repetido. Mandá una sola orden por cada uno.')
+        let listas: ReturnType<typeof controlar>
+        try {
+          listas = controlar()
+          if (new Set(listas.map(({ i }) => i.ticker)).size < listas.length) {
+            throw new Rechazo('Hay un ticker repetido. Mandá una sola orden por cada uno.')
+          }
+        } catch (err) {
+          if (err instanceof Rechazo) anotar(canasta, { tipo: 'rechazada', ticker: null, detalle: `Orden: ${err.message}` })
+          throw err
         }
         return {
           estado: 'Pendiente de confirmación del usuario. No se envió ninguna orden.',
@@ -249,11 +257,18 @@ function crearServidor(operar: boolean) {
             listas.map(async ({ i, monto, citas }) => {
               const datos = { ticker: i.ticker, nombre: i.nombre, simbolo: i.iol.simbolo, mercado: i.iol.mercado }
               try {
-                return { ...datos, ...(await prepararOrden(i, monto, citas)), citas }
+                const o = await prepararOrden(i, monto, citas)
+                anotar(canasta, {
+                  tipo: 'orden_preparada',
+                  ticker: i.ticker,
+                  detalle: `Compra por ${o.moneda} ${monto.toLocaleString('es-AR')}${o.costos == null ? '' : `, costos estimados ${o.costos.toLocaleString('es-AR')}`}. Pendiente de confirmación del usuario.`,
+                })
+                return { ...datos, ...o, citas }
               } catch (err) {
-                if (err instanceof Rechazo) return { ...datos, error: err.message }
-                console.error(err)
-                return { ...datos, error: 'IOL no pudo preparar esta orden.' }
+                const error = err instanceof Rechazo ? err.message : 'IOL no pudo preparar esta orden.'
+                if (!(err instanceof Rechazo)) console.error(err)
+                anotar(canasta, { tipo: 'rechazada', ticker: i.ticker, detalle: `Orden: ${error}` })
+                return { ...datos, error }
               }
             }),
           ),

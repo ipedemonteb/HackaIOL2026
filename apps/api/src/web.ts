@@ -1,0 +1,164 @@
+// Rutas que usa la web. Públicas: lo nuestro + market data con la cuenta del equipo.
+// Privadas: lo de cada usuario, con su propia sesión de IOL ("Entrar con IOL").
+import { randomBytes } from 'node:crypto'
+import { Hono, type Context } from 'hono'
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import { Ajena, canastaDe, canastasDe, Rechazo, type Canasta } from './canasta.ts'
+import { buscar, DATOS_DE_PRUEBA, novedades, type Fragmento } from './evidencia.ts'
+import { buscarInstrumento, vigentes, type Instrumento } from './instrumentos.ts'
+import { IolLoginRequired, iolStatus, SesionIol } from './iol-mcp.ts'
+import { PUBLIC_URL, WEB_URL } from './config.ts'
+import { combinar } from './mcp.ts'
+import { cotizar } from './mercado.ts'
+import type { Mercado } from './ordenes.ts'
+
+const MERCADOS = ['BCBA', 'NYSE', 'NASDAQ', 'AMEX'] as const
+const SEGURA = PUBLIC_URL.startsWith('https://')
+
+class NoLogueado extends Error {
+  constructor() {
+    super('Necesitás entrar con IOL.')
+  }
+}
+
+// ---- Sesiones de usuario (en memoria: se pierden al reiniciar) ----
+const sesiones = new Map<string, SesionIol>()
+
+function sesionDe(c: Context): SesionIol | undefined {
+  const sid = getCookie(c, 'sid')
+  return sid ? sesiones.get(sid) : undefined
+}
+
+function usuario(c: Context): { sesion: SesionIol; usuario: string } {
+  const sesion = sesionDe(c)
+  const u = sesion?.usuario
+  if (!sesion || !u) throw new NoLogueado()
+  return { sesion, usuario: u }
+}
+
+// ---- Market data pública, con caché para no castigar la cuenta del equipo ----
+const cache = new Map<string, { hasta: number; valor: Promise<Awaited<ReturnType<typeof cotizar>>> }>()
+function cotizarConCache(simbolo: string, mercado: Mercado) {
+  const clave = `${simbolo.toUpperCase()}|${mercado}`
+  const hit = cache.get(clave)
+  if (hit && hit.hasta > Date.now()) return hit.valor
+  const valor = cotizar(simbolo, mercado)
+  cache.set(clave, { hasta: Date.now() + 30_000, valor })
+  return valor
+}
+
+const instrumento = (i: Instrumento) => ({
+  ticker: i.ticker, nombre: i.nombre, clase: i.clase, rubros: i.rubros, ficha: i.ficha,
+  simbolo: i.iol?.simbolo ?? null, mercado: i.iol?.mercado ?? null, cierre: i.cierre ?? null,
+})
+const fragmento = ({ id, tickers, tipo, fuente, seccion, fecha, link, titulo, texto }: Fragmento) =>
+  ({ id, tickers, tipo, fuente, seccion, fecha, link, titulo, texto })
+const canasta = ({ dueno: _, ...c }: Canasta) => c
+
+export const web = new Hono()
+
+web.get('/estado', async (c) => c.json({ datos_de_prueba: DATOS_DE_PRUEBA, iol_equipo: (await iolStatus()).connected }))
+
+web.get('/instrumentos', (c) => {
+  const lista = vigentes()
+  return c.json({ rubros: [...new Set(lista.flatMap((i) => i.rubros))], instrumentos: lista.map(instrumento) })
+})
+
+web.get('/instrumentos/:ticker', async (c) => {
+  const i = buscarInstrumento(c.req.param('ticker'))
+  if (!i) return c.json({ error: 'Ese activo no está cargado.' }, 404)
+  const filtro = { tickers: [i.ticker] }
+  const [cotizacion, documentos, medios] = await Promise.all([
+    i.iol && i.clase !== 'fondo' ? cotizarConCache(i.iol.simbolo, i.iol.mercado) : null,
+    novedades('documento', filtro, 10),
+    novedades('medio', filtro, 10),
+  ])
+  return c.json({ instrumento: instrumento(i), cotizacion, documentos: documentos.map(fragmento), medios: medios.map(fragmento) })
+})
+
+web.get('/buscar', async (c) => {
+  const q = c.req.query('q')?.trim()
+  if (!q || q.length < 3) return c.json({ resultados: [] })
+  const tickers = vigentes().map((i) => i.ticker)
+  const [fichas, documentos] = await Promise.all([
+    buscar('ficha', [q], { tickers }, 1),
+    buscar('documento', [q], { tickers }),
+  ])
+  const resultados = combinar(documentos, fichas)
+    .filter((t) => tickers.includes(t))
+    .slice(0, 10)
+    .map((t) => ({
+      instrumento: instrumento(buscarInstrumento(t)!),
+      documentos: documentos.filter((f) => f.tickers.includes(t)).map(fragmento),
+    }))
+  return c.json({ resultados })
+})
+
+web.get('/novedades', async (c) => {
+  const tipo = c.req.query('tipo') === 'medio' ? 'medio' : 'documento'
+  const ticker = c.req.query('ticker')
+  const rubro = c.req.query('rubro')
+  const tickers = ticker
+    ? [ticker.toUpperCase()]
+    : rubro ? vigentes().filter((i) => (i.rubros as string[]).includes(rubro)).map((i) => i.ticker) : undefined
+  return c.json({ novedades: (await novedades(tipo, { tickers }, 20)).map(fragmento) })
+})
+
+web.get('/cotizaciones', async (c) => {
+  const simbolos = [...new Set((c.req.query('simbolos') ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean))]
+  if (!simbolos.length || simbolos.length > 20) return c.json({ error: 'Pasá entre 1 y 20 símbolos separados por coma.' }, 400)
+  const pedido = c.req.query('mercado') ?? 'BCBA'
+  const mercado: Mercado = (MERCADOS as readonly string[]).includes(pedido) ? (pedido as Mercado) : 'BCBA'
+  return c.json({ cotizaciones: await Promise.all(simbolos.map((s) => cotizarConCache(s, mercado))) })
+})
+
+// ---- Login con la cuenta de IOL de cada usuario ----
+web.get('/auth/yo', (c) => c.json({ logueado: !!sesionDe(c)?.usuario }))
+
+web.get('/auth/login', async (c) => {
+  const pedido = c.req.query('volver') ?? '/'
+  const volver = pedido.startsWith('/') && !pedido.startsWith('//') ? pedido : '/'
+  let sid = getCookie(c, 'sid')
+  let sesion = sid ? sesiones.get(sid) : undefined
+  if (!sid || !sesion) {
+    sid = randomBytes(24).toString('base64url')
+    sesion = new SesionIol(false)
+    sesiones.set(sid, sesion)
+    setCookie(c, 'sid', sid, { httpOnly: true, sameSite: 'Lax', secure: SEGURA, path: '/', maxAge: 60 * 60 * 24 * 7 })
+  }
+  sesion.volver = volver
+  const url = sesion.usuario ? undefined : await sesion.loginUrl()
+  return c.redirect(url ? url.href : `${WEB_URL}${volver}`)
+})
+
+web.post('/auth/salir', (c) => {
+  const sid = getCookie(c, 'sid')
+  if (sid) sesiones.delete(sid)
+  deleteCookie(c, 'sid', { path: '/' })
+  return c.json({ ok: true })
+})
+
+// ---- Privado ----
+web.get('/canastas', (c) => {
+  const { usuario: u } = usuario(c)
+  return c.json({
+    canastas: canastasDe(u).map(({ id, idea, creada, actualizada, pruebas }) => ({ id, idea, creada, actualizada, pruebas: pruebas.length })),
+  })
+})
+
+web.get('/canasta/:id', (c) => c.json(canasta(canastaDe(c.req.param('id'), usuario(c).usuario))))
+
+web.get('/cartera', async (c) => {
+  const { sesion } = usuario(c)
+  const currency = c.req.query('moneda') === 'USD_MEP' ? 'USD_MEP' : 'ARS'
+  return c.json(await sesion.llamar('get_portfolio', { currency }))
+})
+
+web.onError((err, c) => {
+  if (err instanceof NoLogueado) return c.json({ error: err.message }, 401)
+  if (err instanceof IolLoginRequired) return c.json({ error: 'Tu sesión de IOL venció. Volvé a entrar.' }, 401)
+  if (err instanceof Ajena) return c.json({ error: err.message }, 403)
+  if (err instanceof Rechazo) return c.json({ error: err.message }, 404)
+  console.error(err)
+  return c.json({ error: 'Error interno. Probá de nuevo.' }, 500)
+})

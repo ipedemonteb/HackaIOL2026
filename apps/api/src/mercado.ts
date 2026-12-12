@@ -34,11 +34,11 @@ type Quote = {
     total_nominal_volume: number
     timestamp: string
   } | null
-  bids: { price: number }[]
-  asks: { price: number }[]
+  bids?: { price: number }[]
+  asks?: { price: number }[]
 }
 
-async function cotizar(pedido: string, m: Mercado) {
+export async function cotizar(pedido: string, m: Mercado) {
   const simbolo = simboloIol(pedido, m)
   try {
     const q = await iolMcp<Quote>('get_asset_quote', { symbol: simbolo, market: m, term: 't1' })
@@ -53,8 +53,8 @@ async function cotizar(pedido: string, m: Mercado) {
       maximo: t?.maximum.value ?? null,
       minimo: t?.minimum.value ?? null,
       volumen: t?.total_nominal_volume ?? null,
-      mejor_compra: q.bids[0]?.price ?? null,
-      mejor_venta: q.asks[0]?.price ?? null,
+      mejor_compra: q.bids?.[0]?.price ?? null,
+      mejor_venta: q.asks?.[0]?.price ?? null,
       hora: t?.timestamp ?? null,
     }
   } catch (err) {
