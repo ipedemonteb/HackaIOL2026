@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { FileText, Newspaper, Search, SearchX } from 'lucide-react'
-import { GraficoPrecio, GraficoVariaciones } from '@/components/graficos'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -18,7 +17,6 @@ import {
   apiCache,
   CLASE_LABEL,
   fmtFecha,
-  type Cotizacion,
   type Fragmento,
   type Instrumento,
 } from '@/lib/api'
@@ -31,12 +29,6 @@ const EJEMPLOS = [
   'Demanda de electricidad de data centers',
   'Exportación de petróleo',
   'Gasto en publicidad',
-]
-
-// Panel líder de BCBA para el gráfico del día (datos de IOL, sin orden de preferencia).
-const PANEL = [
-  'GGAL', 'YPFD', 'PAMP', 'BMA', 'TXAR', 'ALUA', 'CEPU', 'TGSU2', 'LOMA', 'BBAR',
-  'SUPV', 'CRES', 'EDN', 'TECO2', 'COME', 'VALO', 'BYMA', 'METR', 'TRAN', 'IRSA',
 ]
 
 export default function Inicio() {
@@ -56,12 +48,6 @@ export default function Inicio() {
   const [docsOficiales, setDocsOficiales] = useState<Fragmento[] | null>(null)
   const [medios, setMedios] = useState<Fragmento[] | null>(null)
   const [errorNovedades, setErrorNovedades] = useState<string | null>(null)
-
-  // Panel del día y histórico
-  const [panel, setPanel] = useState<Cotizacion[] | null>(null)
-  const [errorPanel, setErrorPanel] = useState<string | null>(null)
-  const [elegido, setElegido] = useState('GGAL')
-  const [otro, setOtro] = useState('')
 
   useEffect(() => {
     let vigente = true
@@ -87,13 +73,6 @@ export default function Inicio() {
       })
       .catch((e: unknown) => {
         if (vigente) setErrorNovedades(e instanceof Error ? e.message : 'No se pudieron cargar las novedades.')
-      })
-    apiCache<{ cotizaciones: Cotizacion[] }>(`/api/cotizaciones?simbolos=${PANEL.join(',')}`)
-      .then((r) => {
-        if (vigente) setPanel(r.cotizaciones ?? [])
-      })
-      .catch((e: unknown) => {
-        if (vigente) setErrorPanel(e instanceof Error ? e.message : 'No se pudieron traer las cotizaciones.')
       })
     return () => {
       vigente = false
@@ -122,21 +101,18 @@ export default function Inicio() {
     void buscarTexto(idea)
   }
 
-  const verOtro = (e: FormEvent) => {
-    e.preventDefault()
-    const s = otro.trim().toUpperCase()
-    if (s) setElegido(s)
-  }
-
   return (
     <Pagina className="gap-16">
       {/* Buscador por idea */}
       <section className="pt-2 lg:pt-6">
         <div className="max-w-3xl space-y-6">
-          <div>
+          <div className="space-y-3">
             <h1 className="max-w-[20ch] text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
               Buscá por idea en los documentos de cada emisor
             </h1>
+            <p className="max-w-[60ch] text-muted-foreground">
+              Cada resultado cita un documento oficial, con fecha y link. Las notas de medios son contexto, no prueba.
+            </p>
           </div>
 
           <form onSubmit={buscar} className="flex flex-col gap-2 sm:flex-row">
@@ -196,10 +172,13 @@ export default function Inicio() {
                 <h2 className="text-lg font-semibold tracking-tight">
                   {resultados.length === 0 ? 'Sin resultados' : `Relacionado con “${consulta}”`}
                 </h2>
+                {resultados.length > 0 && (
+                  <p className="text-xs text-muted-foreground">Ordenado por relación con tu búsqueda</p>
+                )}
               </div>
               {resultados.length === 0 ? (
-                <EstadoVacio icono={<SearchX />} titulo="No encontramos documentos sobre eso">
-                  Probá con otras palabras.
+                <EstadoVacio icono={<SearchX />} titulo="No encontramos esto en los documentos cargados">
+                  Buscamos solo en los documentos de los emisores que tenemos. Probá con otras palabras.
                 </EstadoVacio>
               ) : (
                 <div className="space-y-4">
@@ -252,77 +231,30 @@ export default function Inicio() {
         </section>
       )}
 
-      {/* Mercado */}
-      <section className="space-y-5">
-        <h2 className="text-xl font-semibold tracking-tight">Mercado hoy</h2>
-        <ErrorVisible mensaje={errorPanel} />
-        <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
-          <div className="rounded-lg border bg-card p-4">
-            <h3 className="mb-3 text-sm font-semibold">Variación del día, panel BCBA</h3>
-            {panel === null ? (
-              !errorPanel && <Skeleton className="h-[28rem] w-full" />
-            ) : (
-              <GraficoVariaciones cotizaciones={panel} elegido={elegido} onElegir={setElegido} />
-            )}
-          </div>
-          <div className="rounded-lg border bg-card p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold">
-                {elegido}{' '}
-                <span className="font-normal text-muted-foreground">precio de cierre</span>
-              </h3>
-              <form onSubmit={verOtro} className="flex gap-2">
-                <Input
-                  value={otro}
-                  onChange={(e) => setOtro(e.target.value)}
-                  placeholder="Otro símbolo"
-                  className="h-8 w-32"
-                  aria-label="Otro símbolo"
-                />
-                <Button type="submit" size="sm" variant="outline" disabled={!otro.trim()}>
-                  Ver
-                </Button>
-              </form>
-            </div>
-            <GraficoPrecio simbolo={elegido} alto="h-[22rem]" />
-          </div>
-        </div>
-      </section>
-
       {/* Temas */}
       <section className="space-y-5">
         <h2 className="text-xl font-semibold tracking-tight">Temas</h2>
         <ErrorVisible mensaje={errorTemas} />
-        {instrumentos === null && !errorTemas && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Skeleton className="h-36 w-full" />
-            <Skeleton className="h-36 w-full" />
-          </div>
-        )}
+        {instrumentos === null && !errorTemas && <Skeleton className="h-48 w-full" />}
         {instrumentos !== null && rubros.length > 0 && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="divide-y rounded-lg border bg-card">
             {rubros.map((rubro) => {
               const delRubro = instrumentos.filter((i) => i.rubros.includes(rubro))
               if (delRubro.length === 0) return null
               return (
-                <div key={rubro} className="rounded-lg border bg-card">
-                  <h3 className="flex items-baseline justify-between border-b px-4 py-3 text-sm font-semibold">
-                    <span className="first-letter:uppercase">{rubro}</span>
-                    <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                      {delRubro.length === 1 ? '1 activo' : `${delRubro.length} activos`}
-                    </span>
-                  </h3>
-                  <ul className="divide-y">
+                <div key={rubro} className="grid gap-x-6 gap-y-2 px-5 py-4 sm:grid-cols-[11rem_minmax(0,1fr)]">
+                  <h3 className="pt-1.5 text-sm font-semibold first-letter:uppercase">{rubro}</h3>
+                  <ul className="flex flex-wrap gap-2">
                     {delRubro.map((inst) => (
                       <li key={inst.ticker}>
                         <Link
                           to={`/activo/${encodeURIComponent(inst.ticker)}`}
-                          className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 px-4 py-2.5 text-sm transition-colors hover:bg-secondary/60"
+                          title={CLASE_LABEL[inst.clase] ?? inst.clase}
+                          className="inline-flex items-baseline gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors hover:border-sello/40 hover:bg-sello-suave/50"
                         >
                           <span className="font-medium">{inst.nombre}</span>
-                          <Chip>{inst.ticker}</Chip>
-                          <span className="ms-auto text-xs text-muted-foreground">
-                            {CLASE_LABEL[inst.clase] ?? inst.clase}
+                          <span className="text-xs text-muted-foreground">
+                            {inst.ticker} · {CLASE_LABEL[inst.clase] ?? inst.clase}
                             {inst.clase === 'licitacion' && inst.cierre && `, cierra el ${fmtFecha(inst.cierre)}`}
                           </span>
                         </Link>

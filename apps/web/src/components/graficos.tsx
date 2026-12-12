@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
-import { apiCache, fmtNumero, fmtPct, type Cotizacion } from '@/lib/api'
+import { apiCache, fmtNumero, fmtPct } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 type Punto = { fecha: string; cierre: number; volumen: number }
@@ -125,79 +125,5 @@ export function GraficoPrecio({ simbolo, mercado = 'BCBA', alto = 'h-64' }: { si
         </ChartContainer>
       )}
     </div>
-  )
-}
-
-type Fila = { simbolo: string; variacion: number; precio: number | null }
-
-/** Variación del día de varios símbolos, ordenada. Un clic elige el símbolo. */
-export function GraficoVariaciones({
-  cotizaciones,
-  elegido,
-  onElegir,
-}: {
-  cotizaciones: Cotizacion[]
-  elegido?: string
-  onElegir?: (simbolo: string) => void
-}) {
-  const filas: Fila[] = cotizaciones
-    .flatMap((c) => ('error' in c || c.variacion_dia_pct === null ? [] : [{ simbolo: c.simbolo, variacion: c.variacion_dia_pct, precio: c.precio }]))
-    .sort((a, b) => b.variacion - a.variacion)
-  if (filas.length === 0) return <p className="text-sm text-muted-foreground">Sin cotizaciones del día.</p>
-  const pct = new Map(filas.map((f) => [f.simbolo, `${f.variacion > 0 ? '+' : ''}${fmtPct(f.variacion)}`]))
-  const tope = Math.max(...filas.map((f) => Math.abs(f.variacion)), 0.5)
-
-  return (
-    <ChartContainer config={{ variacion: { label: 'Variación' } }} className="aspect-auto w-full" style={{ height: filas.length * 22 + 8 }}>
-      <BarChart data={filas} layout="vertical" margin={{ top: 0, right: 8, bottom: 0, left: 0 }} barCategoryGap={3}>
-        <XAxis type="number" hide domain={[-tope, tope]} />
-        <YAxis
-          type="category"
-          dataKey="simbolo"
-          tickLine={false}
-          axisLine={false}
-          width={110}
-          interval={0}
-          tick={({ x, y, payload }: { x: number | string; y: number | string; payload: { value: string } }) => (
-            <text x={Number(x) - 4} y={y} dy={4} textAnchor="end" fontSize={11} className="fill-foreground tabular-nums">
-              <tspan fontWeight={600}>{payload.value}</tspan>
-              <tspan dx={6} className="fill-muted-foreground">
-                {pct.get(payload.value)}
-              </tspan>
-            </text>
-          )}
-        />
-        <ReferenceLine x={0} stroke="var(--border)" />
-        <ChartTooltip
-          cursor={{ fill: 'var(--secondary)' }}
-          content={({ active, payload }) => {
-            const f = active ? (payload?.[0]?.payload as Fila | undefined) : undefined
-            if (!f) return null
-            return (
-              <div className="rounded-md border bg-popover px-3 py-2 text-xs shadow-md tabular-nums">
-                <p className="font-semibold">{f.simbolo}</p>
-                <p>Precio {fmtNumero(f.precio)}</p>
-                <p className="text-muted-foreground">Clic para ver el histórico</p>
-              </div>
-            )
-          }}
-        />
-        <Bar
-          dataKey="variacion"
-          radius={4}
-          isAnimationActive={false}
-          onClick={(d: { payload?: Fila }) => d.payload && onElegir?.(d.payload.simbolo)}
-          className="cursor-pointer"
-        >
-          {filas.map((f) => (
-            <Cell
-              key={f.simbolo}
-              fill={f.variacion < 0 ? 'var(--contra)' : 'var(--favor)'}
-              fillOpacity={!elegido || elegido === f.simbolo ? 1 : 0.55}
-            />
-          ))}
-        </Bar>
-      </BarChart>
-    </ChartContainer>
   )
 }
