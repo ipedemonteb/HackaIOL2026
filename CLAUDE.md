@@ -2,7 +2,9 @@
 
 Hackathon de ~6 hs (12/12/2026): un producto sobre el MCP de IOL (preferido) o su API. Prioridad: demo que funcione, rápido y con pocos tokens.
 
-**Producto:** por definir. Completar acá en 3 líneas cuando esté decidido.
+**Producto:** un MCP montado sobre el de IOL. El usuario conecta su propia IA, explora empresas por tema, ve actualidad e invierte a partir de una idea.
+Regla central: sin una cita verificada en un documento de la empresa, no se prepara la orden. Las noticias de medios son contexto, nunca prueba.
+El foco es el MCP; la web lo apoya. Definición, decisiones abiertas y qué probar primero: `docs/producto.md`.
 
 ## Cómo trabajar
 - Respuestas cortas, en español. Sin resúmenes largos, planes ni docs que nadie pidió.
