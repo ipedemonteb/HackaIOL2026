@@ -1,6 +1,11 @@
+import { resolve } from 'node:path'
 import { serve } from '@hono/node-server'
+import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
+import { basicAuth } from 'hono/basic-auth'
 import { html } from 'hono/html'
+import { HTTPException } from 'hono/http-exception'
+import { claveValida, PUBLIC_URL } from './config.ts'
 import { finishLogin, IolLoginRequired, iolMcp, iolStatus, loginUrl } from './iol-mcp.ts'
 import { confirmarOrden, ordenPendiente } from './ordenes.ts'
 import { Rechazo, verCanasta } from './canasta.ts'
@@ -10,14 +15,22 @@ const app = new Hono().basePath('/api')
 
 app.get('/health', (c) => c.json({ ok: true }))
 
-app.post('/mcp', (c) => manejarMcp(c.req.raw))
+// Sin ?clave= responde solo con las tools que no tocan la cuenta de IOL
+app.post('/mcp', async (c) => {
+  const clave = c.req.query('clave')
+  if (clave !== undefined && !claveValida(clave)) return c.json({ error: 'Clave incorrecta' }, 401)
+  return manejarMcp(c.req.raw, claveValida(clave))
+})
 app.on(['GET', 'DELETE'], '/mcp', (c) => c.json({ error: 'Usar POST' }, 405, { Allow: 'POST' }))
 
 app.get('/canasta/:id', (c) => c.json(verCanasta(c.req.param('id'))))
 
+// El navegador pide usuario (cualquiera) y contraseña (TEAM_KEY)
+const equipo = basicAuth({ verifyUser: (_usuario, clave) => claveValida(clave) })
+
 // Vinculación con el MCP de IOL (una vez, desde el navegador)
 app.get('/iol/status', async (c) => c.json(await iolStatus()))
-app.get('/iol/login', async (c) => {
+app.get('/iol/login', equipo, async (c) => {
   const url = await loginUrl()
   return url ? c.redirect(url.href) : c.text('IOL ya está vinculado')
 })
@@ -27,7 +40,7 @@ app.get('/iol/callback', async (c) => {
   await finishLogin(code, c.req.query('state'))
   return c.text('IOL vinculado. Ya podés cerrar esta pestaña.')
 })
-app.get('/iol/portfolio', async (c) => c.json(await iolMcp('get_portfolio', { currency: c.req.query('currency') ?? 'ARS' })))
+app.get('/iol/portfolio', equipo, async (c) => c.json(await iolMcp('get_portfolio', { currency: c.req.query('currency') ?? 'ARS' })))
 
 // Enlace de confirmación de una orden preparada (cuenta en modo Automático)
 const pagina = (cuerpo: unknown) =>
@@ -57,11 +70,20 @@ app.post('/ordenes/:id/confirmar', async (c) => {
 })
 
 app.onError((err, c) => {
+  if (err instanceof HTTPException) return err.getResponse()
   if (err instanceof IolLoginRequired) return c.json({ error: err.message }, 401)
   if (err instanceof Rechazo) return c.json({ error: err.message }, 404)
   console.error(err)
   return c.json({ error: err.message }, 500)
 })
 
-const port = Number(process.env.PORT ?? 3001)
-serve({ fetch: app.fetch, port }, () => console.log(`api: http://localhost:${port}/api`))
+// En el deploy la API también sirve la web compilada (en local la sirve Vite)
+const WEB = resolve(import.meta.dirname, '../../web/dist')
+const servidor = new Hono()
+servidor.route('/', app)
+servidor.all('/api/*', (c) => c.json({ error: 'No existe' }, 404))
+servidor.use(serveStatic({ root: WEB }))
+servidor.get('*', serveStatic({ root: WEB, path: 'index.html' }))
+
+const port = Number(process.env.PORT || 3001)
+serve({ fetch: servidor.fetch, port }, () => console.log(`api: ${PUBLIC_URL}/api`))

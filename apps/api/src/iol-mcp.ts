@@ -7,9 +7,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { OAuthClientInformationMixed, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
+import { PUBLIC_URL } from './config.ts'
 
 const SERVER = new URL('https://mcp.invertironline.com')
-const PUBLIC_URL = process.env.PUBLIC_URL ?? `http://localhost:${process.env.PORT ?? 3001}`
 const STORE = resolve(import.meta.dirname, '../../../data/iol-mcp.json')
 
 type Stored = { client?: OAuthClientInformationMixed; tokens?: OAuthTokens; verifier?: string }

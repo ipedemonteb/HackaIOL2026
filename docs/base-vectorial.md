@@ -74,7 +74,7 @@ dataset → normalizar → elegir secciones → cortar → embeber → guardar
 1. **Normalizar.** Un lector por fuente lleva todo al formato de la sección 2.
 2. **Elegir secciones.** Se descarta lo que figura en "Qué no".
 3. **Cortar.** Se juntan párrafos enteros hasta unas 200 palabras, sin mezclar secciones ni solapar. Un párrafo más largo se corta al final de una oración. Se descartan fragmentos de menos de 30 palabras, salvo las noticias, que van siempre en uno solo.
-4. **Embeber.** Al modelo (EmbeddingGemma 300M) le pasamos el fragmento con un encabezado que le da contexto. Lo que guardamos para citar es solo el texto literal:
+4. **Embeber.** Al modelo (EmbeddingGemma 2, ver `deploy.md`) le pasamos el fragmento con un encabezado que le da contexto. Lo que guardamos para citar es solo el texto literal:
    ```
    Se embebe:  title: Vistra | 10-K 2025 | negocio | text: Data centers are increasing...
    Se guarda:  Data centers are increasing...
@@ -123,7 +123,7 @@ Un archivo aparte (`apps/api/src/instrumentos.ts`), con una fila por empresa, fo
 - Siempre hay un resultado "más parecido", aunque sea malo. Hace falta un puntaje mínimo, a calibrar con datos reales, para poder responder "no encontramos evidencia".
 
 ## 6. Cómo se actualiza
-Noticias cada 15 minutos; SEC y CNV/BYMA cada hora. Si el hosting se apaga sin uso, también al despertar.
+Noticias cada 15 minutos, en el server. SEC y CNV/BYMA una vez por día, en GitHub Actions. Ver `deploy.md`.
 
 **Cada corrida**
 1. Consultar las fuentes de los emisores (SEC, CNV/BYMA) y los feeds.
@@ -154,4 +154,4 @@ await tabla.delete(`fuente = '10-K' AND array_has(tickers, 'VST') AND fecha < '2
 - **A probar:** `array_has` sobre `tickers`. Si falla, buscar los `link` viejos de la empresa y borrar por `link`.
 - Las canastas no se rompen: guardan su propia copia de la cita, la fecha y el link.
 - `optimize()` una vez por día compacta los archivos y limpia versiones viejas. Con pocos miles de filas no hace falta índice vectorial.
-- Sin disco persistente, al reiniciar se vuelve a la base subida con el deploy y se baja lo que falte.
+- El server no tiene disco persistente: al arrancar baja la última base publicada en Hugging Face.

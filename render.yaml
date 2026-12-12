@@ -1,0 +1,26 @@
+# Blueprint de Render. Explicación en docs/deploy.md
+services:
+  - type: web
+    name: hacka-iol-2026
+    runtime: node
+    plan: free
+    region: virginia
+    # Manual: cada deploy borra el disco y con él la sesión de IOL
+    autoDeploy: false
+    # --prod=false: Render usa NODE_ENV=production y el build necesita Vite y TypeScript
+    buildCommand: npx -y pnpm@10.34.9 install --frozen-lockfile --prod=false && npx -y pnpm@10.34.9 build
+    startCommand: npx -y pnpm@10.34.9 start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.19.0
+      - key: TEAM_KEY
+        generateValue: true
+      - key: IOL_USERNAME
+        sync: false
+      - key: IOL_PASSWORD
+        sync: false
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false

@@ -4,10 +4,10 @@ import { randomUUID } from 'node:crypto'
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { Rechazo, type Prueba } from './canasta.ts'
+import { PUBLIC_URL } from './config.ts'
 import { iol } from './iol.ts'
 import { iolMcp } from './iol-mcp.ts'
 
-const PUBLIC_URL = process.env.PUBLIC_URL ?? `http://localhost:${process.env.PORT ?? 3001}`
 const HISTORIAL = resolve(import.meta.dirname, '../../../data/ordenes.jsonl')
 const VENCE_MS = 5 * 60_000
 

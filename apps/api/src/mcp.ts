@@ -3,6 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { z } from 'zod'
 import { cotizar, IOL_DE_PRUEBA, prepararOrden, type Operable } from './broker.ts'
 import { agregar, Rechazo, verCanasta } from './canasta.ts'
+import { WEB_URL } from './config.ts'
 import { buscar, DATOS_DE_PRUEBA, novedades, type Fragmento } from './evidencia.ts'
 import { registrarMercado } from './mercado.ts'
 import { buscarInstrumento, CLASES, instrumentos, RUBROS, vigentes, type Instrumento } from './instrumentos.ts'
@@ -67,7 +68,8 @@ const fecha = z.iso.date().optional()
 const rubros = z.array(z.enum(RUBROS)).min(1).optional()
 const ticker = z.string().describe('Ticker de EE.UU., por ejemplo YPF')
 
-function crearServidor() {
+/** `operar` en false deja solo las tools que no tocan la cuenta de IOL */
+function crearServidor(operar: boolean) {
   const server = new McpServer({ name: 'sin-prueba-no-hay-orden', version: '0.1.0' }, { instructions: INSTRUCCIONES })
 
   server.registerTool(
@@ -198,12 +200,11 @@ function crearServidor() {
       responder(DATOS_DE_PRUEBA, async () => {
         const { ticker: t } = cargado(ticker)
         const canasta = await agregar({ canastaId: canasta_id, ticker: t, relacion, fragmentoId: fragmento_id, cita })
-        const web = process.env.WEB_URL || 'http://localhost:5173'
-        return { canasta_id: canasta.id, link: `${web}/canasta/${canasta.id}`, pruebas: canasta.pruebas }
+        return { canasta_id: canasta.id, link: `${WEB_URL}/canasta/${canasta.id}`, pruebas: canasta.pruebas }
       }),
   )
 
-  server.registerTool(
+  const preparar = server.registerTool(
     'preparar_orden',
     {
       title: 'Preparar órdenes',
@@ -229,7 +230,11 @@ function crearServidor() {
           const i = cargado(ticker)
           const citas = pruebas.filter((p) => p.ticker === i.ticker)
           if (!citas.length) {
-            throw new Rechazo(`${i.ticker} no tiene una cita verificada en la canasta. Sin prueba no hay orden.`)
+            throw new Rechazo(
+              `${i.ticker} no tiene una cita verificada en la canasta. Sin prueba no hay orden. ` +
+                'Para seguir: buscá qué dicen sus documentos con buscar_evidencia, mostrale las citas al usuario ' +
+                'y preguntale si lo quiere agregar a la canasta.',
+            )
           }
           if (!esOperable(i)) throw new Rechazo(`${i.nombre} es solo informativo: no se puede operar desde acá.`)
           if (!vigentes().includes(i)) throw new Rechazo(`${i.nombre} ya cerró.`)
@@ -256,13 +261,14 @@ function crearServidor() {
       }),
   )
 
-  registrarMercado(server)
+  const { misOrdenes } = registrarMercado(server)
+  if (!operar) for (const tool of [preparar, misOrdenes]) tool.disable()
   return server
 }
 
 /** Sin sesión: cada pedido crea su servidor, así anda en cualquier contenedor. */
-export async function manejarMcp(req: Request): Promise<Response> {
+export async function manejarMcp(req: Request, operar: boolean): Promise<Response> {
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true })
-  await crearServidor().connect(transport)
+  await crearServidor(operar).connect(transport)
   return transport.handleRequest(req)
 }

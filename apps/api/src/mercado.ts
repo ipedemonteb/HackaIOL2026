@@ -101,7 +101,7 @@ export function registrarMercado(server: McpServer) {
     },
   )
 
-  server.registerTool(
+  const ordenes = server.registerTool(
     'mis_ordenes',
     {
       title: 'Mis órdenes y sus pruebas',
@@ -110,4 +110,5 @@ export function registrarMercado(server: McpServer) {
     },
     async () => responder({ ordenes: await misOrdenes() }),
   )
+  return { misOrdenes: ordenes }
 }

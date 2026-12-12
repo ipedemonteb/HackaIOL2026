@@ -106,8 +106,8 @@ IA del usuario ──► Nuestro MCP ──► MCP de IOL (cartera, precios, val
 
 | Pieza | Decisión | Por qué |
 |---|---|---|
-| Embeddings | EmbeddingGemma 300M (q8), dentro de nuestro back | Busca bien en español sobre textos en inglés. Sin API key |
-| Plan B | multilingual-e5-small | Menos preciso, pero usa menos de la mitad de memoria |
+| Embeddings | EmbeddingGemma 2, por API (Cloudflare Workers AI) | Gratis y sin cargar el modelo en nuestro server |
+| Plan B | EmbeddingGemma 300M (q8), dentro del back | Ya probado, pero pide ~4 GB y un hosting con tarjeta |
 | Base vectorial | LanceDB, embebida | Sin servidor aparte. Filtra por empresa y suma documentos sin duplicar |
 | Fragmentos | ~200 palabras, respetando párrafos | Entran en el modelo y alcanzan para una cita |
 
@@ -115,26 +115,19 @@ Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio
 
 **Cómo se busca:** la pregunta se convierte en vector, se filtra por tipo, empresa o fecha, se traen los fragmentos más parecidos y se agrupan por empresa. Documentos y vectores de consulta tienen que salir del mismo modelo: si lo cambiamos, hay que rehacer la base.
 
-**Prueba (12/12/2026, Mac M3):** 1.534 fragmentos de balances 2020 de 12 empresas y 12 preguntas en español. Orientativa: las respuestas correctas las definimos nosotros.
+**Prueba (12/12/2026):** 2.293 fragmentos de balances 2020 de 15 empresas y 16 preguntas. Orientativa: las respuestas correctas las definimos nosotros y no la comparamos con el modelo anterior sobre los mismos datos.
 
-| | EmbeddingGemma | e5-small |
+| EmbeddingGemma 2 | Preguntas en español | En inglés |
 |---|---|---|
-| Primer resultado correcto | 12 de 12 | 10 de 12 |
-| Aciertos entre los 10 primeros | 83% | 78% |
-| Indexar todo | 4 min 27 s | 30 s |
-| Memoria del proceso | ~1,6 GB | ~0,7 GB |
+| Primer resultado correcto | 15 de 16 | 15 de 16 |
+| Aciertos entre los 10 primeros | 85% | 89% |
+
+- Indexar todo tardó 78 s y gastó 86 de las 10.000 neuronas gratis del día.
+- **Puntaje mínimo: 0,68.** Con respuesta, el primer resultado dio 0,717 o más. En 4 temas que no estaban en la base, 0,653 o menos. A recalibrar con los datos reales.
+- La que falló (caída del petróleo) apunta a Exxon, que en ese dataset viene casi sin texto.
 
 ### Deploy
-- **Requisito de la entrega:** tiene que quedar deployado y funcionando, en lo posible gratis.
-- **Un solo contenedor** con API, MCP, actualizador y web. Necesita HTTPS público para conectarlo a Claude. No va en funciones serverless comunes: el modelo tiene que quedar cargado en memoria.
-- **Memoria:** 4 GB con EmbeddingGemma (2 GB quedan justos). Con e5-small alcanzaría 1 o 2 GB. **Si lo gratis no da la memoria, se usa e5-small.** Hay que decidirlo antes de cargar los datos.
-- **La base se genera en una Mac y se sube con el deploy.** El servidor solo procesa preguntas y documentos nuevos. Si se reinicia sin disco persistente, vuelve a la base subida y el actualizador baja lo que falte.
-- **Opciones gratis (12/12/2026, a confirmar en cada sitio):**
-  - **Google Cloud Run, primera a probar.** Corre contenedores y tendría un cupo mensual gratis de 360.000 GB-segundos: unas 25 horas encendido con 4 GB o 50 con 2 GB. Pide tarjeta. Se apaga sin uso, así que la primera consulta tarda, y el actualizador tiene que correr al despertar o por un pedido programado.
-  - **Hugging Face Spaces:** 16 GB gratis, pero su documentación dice que un contenedor Docker requiere plan pago.
-  - **Render:** tiene plan gratis y se apaga a los 15 minutos. No confirmamos cuánta memoria da.
-- **No commitear la base ni los textos:** el repo es público.
-- **Acceso a IOL:** con una única sesión compartida, cualquiera con el link podría ver la cuenta de prueba. Las tools de evidencia pueden ser abiertas. Las que usan IOL y la vista de cartera van protegidas, o apagadas en el deploy y encendidas solo en la demo.
+Todo gratis: server en Render, embeddings por API en Cloudflare, actualización de documentos en GitHub Actions y base en Hugging Face. Detalle, pasos y riesgos en [`deploy.md`](deploy.md).
 
 ## 4. Límite legal: información, no asesoramiento
 **Regla:** damos información con fuentes. No damos asesoramiento financiero.
@@ -178,9 +171,9 @@ Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio
 ### Datos y técnica
 - [ ] ¿Qué emisores cargamos primero? Depende del tema de la demo. ¿Cómo bajamos los documentos de CNV/BYMA y de los bonos (no tienen una API como la SEC)?
 - [ ] ¿Con qué contacto nos identificamos ante la SEC? **Bloquea la descarga de balances** (error 403 sin él). Va en `.env`.
-- [ ] ¿Dónde deployamos? Sugerencia: probar Cloud Run primero. ¿Alguien del equipo tiene cuenta con tarjeta?
-- [ ] ¿Cómo protegemos las tools que usan IOL en el deploy? Lo correcto es que cada usuario entre con su cuenta; para la demo, una clave del equipo.
-- [x] ¿Cada cuánto se actualiza? Noticias cada 15 minutos y SEC cada hora, respetando su límite de pedidos.
+- [x] ¿Dónde deployamos? Render, con los embeddings por API. Ver `deploy.md`.
+- [x] ¿Cómo protegemos las tools que usan IOL en el deploy? Con una clave del equipo (`TEAM_KEY`). Como producto, cada usuario entraría con su cuenta.
+- [x] ¿Cada cuánto se actualiza? Noticias cada 15 minutos (en el server) y documentos una vez por día (en GitHub Actions).
 - [ ] ¿Cuántos meses de avisos cargamos? Sugerencia: 6.
 - [ ] ¿Qué medios? Sugerencia: Ámbito, La Nación y CNBC. Si sobra tiempo, Infobae, Clarín y la Reserva Federal.
 
@@ -207,7 +200,7 @@ En este orden, antes de construir el resto:
 1. **Conexión con el MCP de IOL** desde nuestro back: login y lectura de la cartera de prueba. Tope: 45 minutos. Plan B: la API REST, que da cartera, precios y costos pero **pierde el enlace de confirmación**.
 2. **Calidad de las citas** con 5 empresas: que distinga lo central de una simple mención.
 3. **Avisos recientes:** sacar el texto útil de un 8-K y un 6-K. A veces el documento principal es una carátula y el contenido está en los anexos.
-4. **Deploy vacío:** subir temprano un contenedor con el modelo cargado y conectarlo a Claude, antes de tener todo hecho.
+4. **Deploy vacío:** subir temprano el server a Render y conectarlo a Claude, antes de tener todo hecho.
 5. **Enlace de confirmación:** qué tool lo devuelve, si es uno por orden y qué pasa con el mercado cerrado.
 
 ## 9. Lo que sabemos
@@ -257,7 +250,7 @@ En este orden, antes de construir el resto:
 - **Noticias mal asociadas.** Atribuirle a una empresa una nota que no es suya resta credibilidad. Ante la duda, no se muestra.
 - **La IA responde distinto cada vez.** Ensayar con una sola y tener resultados guardados.
 - **Que parezca asesoramiento.** Lo más delicado es armar una canasta y preparar órdenes a partir de una idea. Por eso elige el usuario y nunca sugerimos montos.
-- **Deploy.** El modelo puede no entrar en un plan gratis. Por eso se prueba temprano.
+- **Deploy.** Dependemos de cuatro servicios gratis. Por eso se prueba temprano.
 - **Alcance.** Si falta tiempo se recorta por la tabla de la sección 5, nunca el control de citas.
 
 ## 12. Notas
