@@ -163,7 +163,13 @@ web.post('/auth/salir', (c) => {
 web.get('/canastas', (c) => {
   const { usuario: u } = usuario(c)
   return c.json({
-    canastas: canastasDe(u).map(({ id, idea, creada, actualizada, pruebas }) => ({ id, idea, creada, actualizada, pruebas: pruebas.length })),
+    canastas: canastasDe(u).map(({ id, idea, creada, actualizada, pruebas, eventos }) => ({
+      id, idea, creada, actualizada,
+      pruebas: pruebas.length,
+      a_favor: pruebas.filter((p) => p.relacion === 'a favor').length,
+      tickers: [...new Set(pruebas.map((p) => p.ticker))],
+      ordenes: eventos.filter((e) => e.tipo === 'orden_preparada').length,
+    })),
   })
 })
 
