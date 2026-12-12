@@ -1,6 +1,8 @@
 # Deploy
 
-> Decidido el 12/12/2026. Todo con planes gratis. Lo marcado **sin verificar** hay que confirmarlo antes de depender de eso.
+> **En producción desde el 12/12/2026: https://raglaton.onrender.com** (MCP: `/api/mcp`). Las búsquedas todavía devuelven datos de prueba.
+>
+> Todo con planes gratis. Lo marcado **sin verificar** hay que confirmarlo antes de depender de eso.
 
 **Idea central:** lo pesado es el modelo de embeddings, así que no lo corremos nosotros. Lo usamos por API y el server queda chico.
 
@@ -50,7 +52,13 @@ GitHub Actions (cada día) ─────┼──► Base en Hugging Face ─�
 - **IAs habilitadas:** Claude, ChatGPT, Cursor, VS Code y las que corren en la propia computadora. La lista está en `oauth.ts`.
 - **Qué se guarda (`almacen.ts`):** sesiones, canastas y órdenes confirmadas, cifradas con `TEAM_KEY`, en Postgres. Si se cambia `TEAM_KEY`, se pierde todo eso. En local va a `data/almacen.json`.
 - **Costos:** el MCP de IOL no los informa. Se calculan con la cuenta de `IOL_USERNAME` y se avisa que son de referencia.
-- `/api/iol/login` vincula la cuenta del equipo, y pide la `TEAM_KEY` como contraseña.
+
+**Cuenta del equipo.** IOL solo da precios a alguien logueado, y la web la puede abrir cualquiera. Para esos casos se usa una cuenta fija nuestra. Se vincula una sola vez:
+1. Copiar `TEAM_KEY` en Render: servicio `raglaton` > Environment.
+2. Abrir `/api/iol/login`. La ventanita del navegador es nuestra, no de IOL: usuario cualquiera, contraseña la `TEAM_KEY`.
+3. Entrar a IOL con la comitente de prueba, en modo Solo lectura.
+
+Sin esto la web anda, pero quien no entró con su cuenta no ve precios ni gráficos.
 
 ## 4. Variables
 
@@ -73,13 +81,19 @@ GitHub Actions (cada día) ─────┼──► Base en Hugging Face ─�
 
 Los deploys siguientes son manuales, desde el panel de Render. Un reinicio no borra sesiones ni canastas.
 
+**Para tener en cuenta en Render**
+- El Blueprint tiene Auto Sync: pushear un cambio en `render.yaml` se aplica solo.
+- Cambiar el `name` de un servicio no lo renombra, crea otro. Las sesiones y la URL cambian.
+- Borrar un Blueprint no borra su servicio ni su base: se borran aparte, desde el Dashboard.
+- Con una base gratis ya creada, la segunda falla y frena todo el sync.
+
 ## 6. Riesgos
 
 | Riesgo | Qué hacemos |
 |---|---|
 | Render se duerme a los 15 min y tarda hasta 1 min en volver | El monitor externo |
 | La base de Postgres vence a los 30 días | Alcanza para la hackathon. Después habría que crear otra o pagar |
-| IOL no acepta la dirección de retorno pública | Ya aceptó registrar una de `onrender.com`; falta probar el login completo. Si falla, la demo corre desde una Mac |
+| IOL no acepta la dirección de retorno pública | Ya aceptó registrar la nuestra y el login redirige bien; falta completarlo con una cuenta real. Si falla, la demo corre desde una Mac |
 | Cloudflare no responde | No hay búsqueda por significado. Novedades, precios y citas siguen |
 
 **Plan B:** Google Cloud Run con el modelo anterior (EmbeddingGemma 300M) adentro. Pide tarjeta y da unas 25 h/mes gratis con 4 GB. Obliga a rehacer la base.
@@ -88,7 +102,10 @@ Los deploys siguientes son manuales, desde el panel de Render. Un reinicio no bo
 - [x] Login de IOL por usuario en el MCP, y sesiones y canastas persistentes
 - [x] Clave del equipo, API sirviendo la web y `render.yaml`
 - [x] Probar EmbeddingGemma 2 y escribir el cliente (`apps/api/src/embeddings.ts`)
-- [ ] Deployar en Render con datos de prueba, entrar a IOL y conectarlo a Claude
+- [x] Deployar en Render con datos de prueba
+- [ ] Conectarlo a Claude y entrar con una cuenta de prueba real (hasta ahora se probó con un IOL simulado)
+- [ ] Vincular la cuenta del equipo
+- [ ] Monitor externo para que no se duerma
 - [ ] Carga inicial desde la Mac y subida a Hugging Face
 - [ ] El server baja la base y busca en LanceDB
 - [ ] Noticias cada 15 min en el server

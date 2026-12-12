@@ -215,8 +215,10 @@ En este orden, antes de construir el resto:
 - LanceDB suma documentos sin duplicar y busca filtrando por empresa (13 ms con 1.534 fragmentos).
 - Los feeds de Ámbito, La Nación, Infobae, Clarín y CNBC respondieron el 12/12/2026 con notas del día. El de la Reserva Federal, con comunicados hasta el 11/12. El de El Cronista que probamos dio error.
 
+- IOL acepta registrar nuestra dirección de retorno pública (`raglaton.onrender.com`).
+
 **Sin verificar**
-- Que IOL acepte nuestra dirección de retorno en el login.
+- El login completo con una cuenta real, desde Claude y desde la web.
 - Que IOL opere los activos de la demo (se ve con `get_asset_info`).
 - Que los feeds tengan suficientes notas sobre las empresas que elijamos.
 - Las condiciones de uso de cada medio.

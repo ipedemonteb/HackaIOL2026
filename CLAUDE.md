@@ -18,9 +18,15 @@ Monorepo pnpm, todo TypeScript.
 - `apps/web`: Vite + React + Tailwind 4, puerto 5173. Proxy de `/api` al back.
 - UI: shadcn/ui (Base UI, estilo nova, íconos lucide) en `apps/web/src/components/ui`, import con `@/`. Ya están button, card, input, field, select, dialog, alert-dialog, table, tabs, badge, skeleton, spinner, chart y toast. Más: `pnpm dlx shadcn@latest add X -c apps/web`.
 - `apps/api`: Hono en Node (tsx, sin build), puerto 3001. Rutas bajo `/api`.
+- `apps/news`: recolector de documentos y noticias (SEC, CNV, BYMA, medios). Uso en su README.
+- `apps/api/src/iol-mcp.ts`: sesiones del MCP de IOL. Adentro de `conSesion`, `iolMcp()` usa la cuenta de esa persona; afuera, la del equipo.
+- `apps/api/src/oauth.ts`: login de la IA del usuario. `almacen.ts`: lo que sobrevive a un reinicio.
 - `apps/api/src/iol.ts`: `iol<T>(path, method?, body?)`, cliente REST con login y refresh. Usa la cuenta del `.env`.
 
 Comandos desde la raíz: `pnpm dev`, `pnpm check`, `pnpm build`. Dependencias: `pnpm --filter web add X`.
+
+## Deploy
+https://raglaton.onrender.com, en Render. Cuentas, variables y pasos en `docs/deploy.md`. No cambiar los `name` de `render.yaml` ni la `TEAM_KEY`.
 
 ## Skills
 - `shadcn`: al armar UI con componentes. Para los ya instalados leé el archivo local en vez de bajar docs de la web. Registry por defecto: `@shadcn`, sin preguntar.
