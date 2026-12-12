@@ -41,6 +41,7 @@ const TIPO: Record<string, string> = {
   ACCIONES: 'Acciones',
   CEDEARS: 'CEDEARs',
   'Obligaciones Negociables': 'ONs',
+  'TIT. PUBLICOS': 'Bonos',
   'TITULOS PUBLICOS': 'Bonos',
   Letras: 'Letras',
   FCI: 'Fondos',
