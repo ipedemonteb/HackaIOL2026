@@ -5,7 +5,7 @@ import { cotizar, IOL_DE_PRUEBA, prepararOrden, type Operable } from './broker.t
 import { agregar, anotar, canastaDe, Rechazo } from './canasta.ts'
 import { WEB_URL } from './config.ts'
 import { buscar, DATOS_DE_PRUEBA, novedades, type Fragmento } from './evidencia.ts'
-import { conSesion, sesionActual, type SesionIol } from './iol-mcp.ts'
+import { conSesion, iolMcp, sesionActual, type SesionIol } from './iol-mcp.ts'
 import { registrarMercado } from './mercado.ts'
 import { buscarInstrumento, CLASES, instrumentos, RUBROS, vigentes, type Instrumento } from './instrumentos.ts'
 
@@ -277,6 +277,23 @@ function crearServidor() {
           ),
         }
       }),
+  )
+
+  server.registerTool(
+    'mi_cartera',
+    {
+      title: 'Mi cartera',
+      description:
+        'La cartera real del usuario en IOL, tal cual la devuelve IOL: tenencias (cantidad, precio, valuación, resultado y peso), ' +
+        'saldos en pesos y dólares, disponible para operar y valuación total. ' +
+        'Usala cuando el usuario pregunta qué tiene comprado, en qué invirtió o cuánto tiene disponible. ' +
+        'Mostrale los datos tal cual, sin recomendar comprar, vender, mantener ni diversificar a partir de esto, y sin decir qué va a rendir.',
+      inputSchema: {
+        moneda: z.enum(['ARS', 'USD_MEP']).default('ARS').describe('Moneda de valuación de la cartera'),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    ({ moneda }) => responder(IOL_DE_PRUEBA, async () => ({ cartera: await iolMcp('get_portfolio', { currency: moneda }) })),
   )
 
   registrarMercado(server)
