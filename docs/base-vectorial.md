@@ -88,15 +88,31 @@ dataset → normalizar → elegir secciones → cortar → embeber → guardar
 |---|---|
 | `id` | Hash de link + sección + posición. Evita duplicados e identifica la cita |
 | `tickers`, `tipo`, `fuente`, `seccion`, `fecha` | Filtrar y ordenar |
+| `titulo` | Nombrar el documento o la noticia |
 | `link` | Respaldar |
 | `texto` | Mostrar y verificar la cita |
 | `vector` | Buscar por significado (768 números) |
+
+### Lista `instrumentos`
+Un archivo aparte (`apps/api/src/instrumentos.ts`), con una fila por empresa, fondo o licitación. No cambia el formato del dataset. Se une a los fragmentos por `ticker`.
+
+| Campo | Para qué |
+|---|---|
+| `ticker`, `nombre` | Identificar y mostrar. En empresas, el ticker de EE.UU. |
+| `clase` | Acción, CEDEAR, fondo, bono o licitación |
+| `rubros` | Filtro exacto, de una lista cerrada. Puede tener varios |
+| `ficha` | 3 a 5 líneas: qué hace, qué vende, a quién y de qué depende |
+| `iol` | Símbolo y mercado para operar. Puede diferir del ticker: YPF es YPFD en BYMA. Vacío si es solo informativo |
+| `cierre` | Solo licitaciones. Las vencidas no se muestran |
+
+**La ficha también se vectoriza**: va en la misma tabla como un fragmento más, con `tipo = ficha`. Sirve para encontrar empresas por su actividad y para separar lo central de una mención. **Nunca vale como prueba**, porque la escribimos nosotros.
 
 ## 5. Cómo se busca
 
 | Pregunta | Búsqueda |
 |---|---|
-| "La IA va a necesitar mucha energía" | Por significado, agrupando por empresa con sus 3 mejores fragmentos |
+| "La IA va a necesitar mucha energía" | Por significado, en fichas y en documentos. Se junta por empresa, con sus 3 mejores fragmentos |
+| "Energéticas que hablen de IA" | Primero filtro exacto por rubro con la lista `instrumentos`, después por significado solo entre esas |
 | "¿Qué pasó con YPF?" | Filtro por ticker, ordenado por fecha. Sin vectores |
 | "¿YPF confirmó esta nota?" | Por significado, solo entre documentos de YPF de esas fechas |
 | ¿La cita existe? | Comparación de texto contra el fragmento. Sin vectores |

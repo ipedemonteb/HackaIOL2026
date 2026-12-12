@@ -54,17 +54,17 @@ IA del usuario ──► Nuestro MCP ──► MCP de IOL (cartera, precios, val
 - Los temas del mapa se clasifican una vez, antes de la demo, así no pagamos un modelo.
 - **No tiene:** chat propio, registro de usuarios ni compra.
 
-**Tools propias (borrador)**
+**Tools propias** (código en `apps/api/src/mcp.ts`, endpoint `POST /api/mcp`)
 
 | Tool | Qué hace | Qué usa de IOL |
 |---|---|---|
-| `explorar_tema` | Empresas relacionadas con un tema y sus fragmentos | - |
+| `buscar_evidencia` | Empresas, fondos y licitaciones relacionados con una idea o rubro, con ficha, citas y precio. También sirve para ver si una empresa informó lo que dice una nota | `get_asset_quote` |
 | `ultimas_novedades` | Lo último de una empresa, un rubro o el mercado. Separa medios de documentos, con fecha y link | - |
-| `contrastar_noticia` | Busca si la empresa informó lo que dice una nota | - |
-| `buscar_por_idea` | Fragmentos a favor y en contra de una idea | `get_asset_quote` |
-| `agregar_a_canasta` | Recibe empresa, relación con la idea (a favor o en contra) y cita. **Rechaza si la cita no existe o si viene de un medio** | - |
-| `preparar_orden` | Costos y confirmación, solo para empresas con cita verificada | `validate_order` |
-| `apuestas_ocultas` | Cruza la cartera con los documentos | `get_portfolio` |
+| `agregar_a_canasta` | Recibe empresa, relación con la idea (a favor o en contra) y cita. **Rechaza si la cita no existe o si viene de un medio o de una ficha** | - |
+| `preparar_orden` | Costos y link de confirmación de una o varias compras, solo con cita verificada. Nunca ejecuta | `validate_order` |
+| `apuestas_ocultas` (después) | Cruza la cartera con los documentos | `get_portfolio` |
+
+**Canasta:** cada una tiene un código y su link en la web, así varias personas pueden probar sin mezclarse. Vive en memoria: se pierde si se reinicia el servidor.
 
 **Datos:** unas 50 empresas (CEDEARs y argentinas que cotizan en EE.UU.), con documentos de la SEC:
 - **Base:** último balance anual (10-K o 20-F). Dice a qué se dedica la empresa y qué riesgos tiene.
@@ -149,7 +149,8 @@ Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio
 | 1. Obligatorio | Explorar por tema, novedades (documentos y medios), actualización automática, buscar por idea, control de citas, costos y web |
 | 2. Después | Enlace de confirmación, contrastar noticias con documentos y apuestas ocultas de la cartera |
 | 3. Si sobra tiempo | Alerta cuando un documento nuevo afecta la razón de una compra |
-| Afuera | Cauciones, FCI, opciones, notas completas de medios y login para varios usuarios |
+| Por etapas | 1) Acciones y CEDEARs. 2) Entre 5 y 10 fondos. 3) Licitaciones, solo informativas: el MCP de IOL no documenta tools para operarlas |
+| Afuera | Cauciones, opciones, notas completas de medios y login para varios usuarios |
 
 ## 6. Decisiones abiertas
 
