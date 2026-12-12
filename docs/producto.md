@@ -115,6 +115,8 @@ Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio
 
 **Cómo se busca:** la pregunta se convierte en vector, se filtra por tipo, empresa o fecha, se traen los fragmentos más parecidos y se agrupan por empresa. Documentos y vectores de consulta tienen que salir del mismo modelo: si lo cambiamos, hay que rehacer la base.
 
+**Evaluación con los datos reales, contra un buscador por palabras:** [`evaluacion.md`](evaluacion.md). Lo que sigue es la primera prueba, con otro dataset.
+
 **Prueba (12/12/2026):** 2.293 fragmentos de balances 2020 de 15 empresas y 16 preguntas. Orientativa: las respuestas correctas las definimos nosotros y no la comparamos con el modelo anterior sobre los mismos datos.
 
 | EmbeddingGemma 2 | Preguntas en español | En inglés |

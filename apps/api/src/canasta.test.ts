@@ -20,6 +20,10 @@ test('acepta una cita literal, ignorando espacios y comillas tipográficas', () 
   verificarCita(fragmento, 'AAA', cita)
 })
 
+test('acepta la cita si el PDF trae palabras partidas', () => {
+  verificarCita({ ...fragmento, texto: 'The company’s dem and for electricity is increas ing in 202 6.' }, 'AAA', "The company's demand for electricity is increasing in 2026")
+})
+
 const rechaza = (nombre: string, f: Fragmento | undefined, ticker: string, texto: string, motivo: RegExp) =>
   test(`rechaza ${nombre}`, () => {
     assert.throws(() => verificarCita(f, ticker, texto), (e) => e instanceof Rechazo && motivo.test(e.message))

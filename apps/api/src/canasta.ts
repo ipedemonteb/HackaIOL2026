@@ -35,6 +35,8 @@ const persistir = (c: Canasta) => guardar(`canasta:${c.id}`, c)
 const MINIMO_CITA = 40
 const normalizar = (s: string) =>
   s.replace(/[“”«»]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim()
+/** Los PDF traen palabras partidas ("pu rchasing") y la IA las corrige al citar: se compara sin espacios */
+const sinEspacios = (s: string) => normalizar(s).replace(/ /g, '')
 
 /** Regla central del producto: sin cita literal de un documento oficial del emisor, no entra. */
 export function verificarCita(fragmento: Fragmento | undefined, ticker: string, cita: string): void {
@@ -46,7 +48,7 @@ export function verificarCita(fragmento: Fragmento | undefined, ticker: string, 
   if (!fragmento.tickers.includes(ticker)) throw new Rechazo(`Ese documento no es de ${ticker}.`)
   const limpia = normalizar(cita)
   if (limpia.length < MINIMO_CITA) throw new Rechazo(`La cita es muy corta: mínimo ${MINIMO_CITA} caracteres.`)
-  if (!normalizar(fragmento.texto).includes(limpia)) {
+  if (!sinEspacios(fragmento.texto).includes(sinEspacios(cita))) {
     throw new Rechazo('La cita no aparece en el documento. Tiene que ser textual, en el idioma original.')
   }
 }

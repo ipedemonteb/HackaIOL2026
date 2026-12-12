@@ -1,0 +1,36 @@
+// Escritas ANTES de ver resultados. `es`: como lo diría un usuario. `en`: como lo busca su IA (lo que pide buscar_evidencia).
+export const PREGUNTAS = [
+  { es: 'la inteligencia artificial va a necesitar muchísima energía', en: 'AI data centers increase electricity and power demand' },
+  { es: 'Vaca Muerta va a ser clave para exportar energía', en: 'Vaca Muerta shale development to grow energy exports' },
+  { es: 'la gente no va a poder pagar los préstamos', en: 'rising non-performing loans and deterioration in credit quality' },
+  { es: 'Estados Unidos le va a frenar las ventas de chips a China', en: 'export controls restrict chip sales to China' },
+  { es: 'si sube el dólar, las empresas endeudadas la pasan mal', en: 'peso depreciation impact on foreign currency denominated debt' },
+  { es: 'se va a construir más y va a hacer falta cemento', en: 'cement demand recovery driven by construction activity' },
+  { es: 'la sequía arruina las cosechas', en: 'drought and weather conditions reduce crop yields' },
+  { es: 'van a aumentar las tarifas de luz y gas', en: 'tariff increases for regulated electricity and gas services' },
+  { es: 'los shoppings están vendiendo más', en: 'shopping mall tenant sales and occupancy growth' },
+  { es: 'bajan las tasas de interés y vuelve el crédito', en: 'lower interest rates and growth in private sector loans' },
+  { es: 'los hackeos son un peligro para los bancos', en: 'cybersecurity risk, cyber attacks and data breaches' },
+  { es: 'las energías limpias van a reemplazar a las fósiles', en: 'wind and solar renewable energy generation projects' },
+  { es: 'el juicio por la expropiación de la petrolera', en: 'litigation over the expropriation of YPF shares, Petersen and Eton Park' },
+  { es: 'una empresa depende de muy pocos clientes', en: 'customer concentration, few customers account for a large share of revenue' },
+  { es: 'el Estado le debe plata a las generadoras eléctricas', en: 'CAMMESA overdue receivables and payment delays to generators' },
+  { es: 'hacen falta más gasoductos para sacar el gas', en: 'natural gas pipeline expansion and transportation capacity' },
+  { es: 'el gobierno da beneficios a las grandes inversiones', en: 'RIGI large investment incentive regime' },
+  { es: 'la inflación se come las ganancias', en: 'impact of inflation adjustment on results, loss on net monetary position' },
+  { es: 'empresas que reparten plata entre sus accionistas', en: 'dividend distribution approved by shareholders' },
+  { es: 'cada vez más gente usa el banco desde el celular', en: 'digital banking customers and mobile app adoption' },
+]
+// Temas que creemos que no están en los documentos: lo correcto es no devolver nada
+export const AUSENTES = [
+  { es: 'las vacunas contra el cáncer', en: 'cancer vaccine clinical trials' },
+  { es: 'el turismo espacial va a explotar', en: 'space tourism and commercial rocket launches' },
+  { es: 'la gente mira cada vez más series por streaming', en: 'video streaming subscribers growth' },
+  { es: 'las zapatillas de lujo están de moda', en: 'luxury sneakers and fashion brand sales' },
+  { es: 'la cerveza sin alcohol crece', en: 'non-alcoholic beer consumption growth' },
+  { es: 'los cruceros vuelven a llenarse', en: 'cruise ship passenger bookings' },
+  { es: 'las mascotas son un gran negocio', en: 'pet food and veterinary care demand' },
+  { es: 'el cannabis medicinal se va a legalizar', en: 'medical cannabis legalization' },
+  { es: 'los medicamentos para adelgazar cambian todo', en: 'GLP-1 weight loss drugs demand' },
+  { es: 'los derechos de televisión del fútbol valen cada vez más', en: 'football broadcasting rights value' },
+]

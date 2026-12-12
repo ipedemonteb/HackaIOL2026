@@ -1,0 +1,122 @@
+[
+ {
+  "pregunta": "la inteligencia artificial va a necesitar muchísima energía",
+  "ticker": "NVDA",
+  "sin": "The availability of data centers, energy, and capital to support the buildout of NVIDIA AI infrastructure by our customers and partners is crucial",
+  "con": "The availability of data centers, energy, and capital to support the buildout of NVIDIA AI infrastructure by our customers and partners is crucial, and any shortage of these and other necessary resources could impact our future revenue and financial performance."
+ },
+ {
+  "pregunta": "Vaca Muerta va a ser clave para exportar energía",
+  "ticker": "TGS",
+  "sin": "SIN CITA",
+  "con": "SIN CITA"
+ },
+ {
+  "pregunta": "la gente no va a poder pagar los préstamos",
+  "ticker": "SUPV",
+  "sin": "SIN CITA",
+  "con": "While the ratio continues to reflect the carry-over of credit stress from prior quarters in a challenging macroeconomic environment, portfolio dynamics have inflected, with delinquency indicators improving since March."
+ },
+ {
+  "pregunta": "Estados Unidos le va a frenar las ventas de chips a China",
+  "ticker": "NVDA",
+  "sin": "On April 9, 2025, NVIDIA was informed by the U.S. government that a license is required for exports of its H20 products into the China market.",
+  "con": "The United States has imposed unilateral worldwide controls restricting GPUs and associated products, and it is likely that additional unilateral or multilateral controls will be adopted."
+ },
+ {
+  "pregunta": "si sube el dólar, las empresas endeudadas la pasan mal",
+  "ticker": "SUPV",
+  "sin": "SIN CITA",
+  "con": "SIN CITA"
+ },
+ {
+  "pregunta": "se va a construir más y va a hacer falta cemento",
+  "ticker": "LOMA",
+  "sin": "SIN CITA",
+  "con": "Hacia adelante, las perspectivas para el sector continúan siendo favorables, aunque sujetas a la evolución de la actividad económica, cuya recuperación será clave para consolidar la demanda de cemento."
+ },
+ {
+  "pregunta": "la sequía arruina las cosechas",
+  "ticker": "CRESY",
+  "sin": "SIN CITA",
+  "con": "At BrasilAgro, the campaign faces greater weather-related challenges, with drought conditions in some regions, mainly in the north of Brazil, which could affect crop development."
+ },
+ {
+  "pregunta": "van a aumentar las tarifas de luz y gas",
+  "ticker": "TGS",
+  "sin": "SIN CITA",
+  "con": "Afterwards, ENARGAS issued successive resolutions granting periodic updating: on July 1 (0.62%), on August 1 (1.63%), on September 1 (2.38%), on October 1 (2.49%), on November 1 (2.89%) and on December 1 (1.71%); all of them effective immediately."
+ },
+ {
+  "pregunta": "los shoppings están vendiendo más",
+  "ticker": "CRESY",
+  "sin": "SIN CITA",
+  "con": "SIN CITA"
+ },
+ {
+  "pregunta": "bajan las tasas de interés y vuelve el crédito",
+  "ticker": "BBAR",
+  "sin": "SIN CITA",
+  "con": "In terms of financial intermediation, signs of a recovery in lending activity were observed, driven by the gradual decline in interest rates and improved seasonality."
+ },
+ {
+  "pregunta": "los hackeos son un peligro para los bancos",
+  "ticker": "NVDA",
+  "sin": "SIN CITA",
+  "con": "SIN CITA"
+ },
+ {
+  "pregunta": "las energías limpias van a reemplazar a las fósiles",
+  "ticker": "PAM",
+  "sin": "SIN CITA",
+  "con": "SIN CITA"
+ },
+ {
+  "pregunta": "el juicio por la expropiación de la petrolera",
+  "ticker": "YPF",
+  "sin": "SIN CITA",
+  "con": "The Court of Appeals held oral argument on these appeals on October 29, 2025."
+ },
+ {
+  "pregunta": "una empresa depende de muy pocos clientes",
+  "ticker": "NVDA",
+  "sin": "We have experienced periods where we receive a significant amount of our revenue from a limited number of customers, and this trend may continue.",
+  "con": "Our revenue is concentrated among a limited number of direct and indirect customers, and this trend may continue."
+ },
+ {
+  "pregunta": "el Estado le debe plata a las generadoras eléctricas",
+  "ticker": "YPF",
+  "sin": "SIN CITA",
+  "con": "SE Resolution No. 58/2024 was published in the BO, which established an exceptional, transitory and unique payment regime for the balance of the WEM's economic transactions of December 2023, January 2024 and February 2024 corresponding to the WEM's creditors"
+ },
+ {
+  "pregunta": "hacen falta más gasoductos para sacar el gas",
+  "ticker": "TGS",
+  "sin": "SIN CITA",
+  "con": "In such process, the Company received requests for more than 32 MMm³/d, which implied that demand exceeded by almost three times the capacity initially offered in this first stage."
+ },
+ {
+  "pregunta": "el gobierno da beneficios a las grandes inversiones",
+  "ticker": "YPF",
+  "sin": "SIN CITA",
+  "con": "The benefits of the RIGI include a 25% income tax rate, accelerated amortization of investments, non - expirable tax loss carryforwards"
+ },
+ {
+  "pregunta": "la inflación se come las ganancias",
+  "ticker": "BBAR",
+  "sin": "SIN CITA",
+  "con": "In an inflationary period, holding monetary assets generates a loss of purchasing power and holding monetary liabilities generates a gain in purchasing power"
+ },
+ {
+  "pregunta": "empresas que reparten plata entre sus accionistas",
+  "ticker": "CRESY",
+  "sin": "SIN CITA",
+  "con": "The shareholders' meeting approved a dividend distribution of ARS 116,000 million, consisting of ARS 81,200 million in cash and ARS 34,800 million in IRSA shares"
+ },
+ {
+  "pregunta": "cada vez más gente usa el banco desde el celular",
+  "ticker": "SUPV",
+  "sin": "SIN CITA",
+  "con": "SIN CITA"
+ }
+]
