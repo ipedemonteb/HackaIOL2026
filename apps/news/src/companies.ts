@@ -1,3 +1,4 @@
+import { instrumentos } from '../../api/src/instrumentos.ts'
 import { normalizeSearch } from './lib/text.ts'
 
 export interface Company {
@@ -8,8 +9,8 @@ export interface Company {
   bymaSymbol?: string
 }
 
-// Semilla para probar el circuito. Sumar acá las empresas que va a cubrir la demo.
-export const companies: Company[] = [
+// Con balances en CNV/BYMA. Las demás salen de `instrumentos` y se bajan solo de la SEC.
+const conBalancesLocales: Company[] = [
   { ticker: 'NVDA', name: 'NVIDIA CORP', aliases: ['nvidia'] },
   { ticker: 'YPF', name: 'YPF SOCIEDAD ANONIMA', aliases: ['ypf'], cuit: '30546689979', bymaSymbol: 'YPFD' },
   { ticker: 'GGAL', name: 'GRUPO FINANCIERO GALICIA', aliases: ['galicia', 'grupo financiero galicia'], cuit: '30704962807', bymaSymbol: 'GGAL' },
@@ -22,9 +23,26 @@ export const companies: Company[] = [
   { ticker: 'LOMA', name: 'LOMA NEGRA', aliases: ['loma negra'], cuit: '30500530851', bymaSymbol: 'LOMA' },
 ]
 
+// Cómo las nombran los medios, si no alcanza con el nombre. Se evitan palabras comunes ("meta", "visa", "vale")
+const ALIAS: Record<string, string[]> = {
+  GOOGL: ['alphabet', 'google', 'youtube'], META: ['meta platforms', 'facebook', 'instagram'], MU: ['micron technology'],
+  V: ['visa inc'], F: ['ford motor'], VALE: ['vale sa', 'minera vale'], MELI: ['mercado libre', 'mercadolibre', 'mercado pago'],
+  JPM: ['jpmorgan', 'jp morgan'], 'BRK-B': ['berkshire'], SLB: ['schlumberger'], XOM: ['exxonmobil', 'exxon'],
+  DE: ['john deere'], GE: ['ge aerospace', 'general electric'], NU: ['nubank', 'nu holdings'],
+  TSM: ['tsmc'], VIST: ['vista energy', 'vista oil gas'], UNH: ['unitedhealth'], CRM: ['salesforce'],
+}
+
+export const companies: Company[] = [
+  ...conBalancesLocales,
+  ...instrumentos
+    .filter((i) => !conBalancesLocales.some((c) => c.ticker === i.ticker))
+    .map((i) => ({ ticker: i.ticker, name: i.nombre, aliases: ALIAS[i.ticker] ?? [i.nombre] })),
+]
+
 export function matchTickers(...texts: string[]): string[] {
-  const haystack = normalizeSearch(texts.join(' '))
+  // Palabras enteras: "intel" no puede coincidir con "inteligencia"
+  const haystack = ` ${normalizeSearch(texts.join(' '))} `
   return companies
-    .filter((company) => company.aliases.some((alias) => haystack.includes(normalizeSearch(alias))))
+    .filter((company) => company.aliases.some((alias) => haystack.includes(` ${normalizeSearch(alias)} `)))
     .map((company) => company.ticker)
 }

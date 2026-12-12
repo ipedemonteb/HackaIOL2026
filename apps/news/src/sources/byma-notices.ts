@@ -67,7 +67,7 @@ export const bymaNotices: Source = {
         url,
         externalId: String(item.descarga),
         docType: 'BYMA Aviso',
-        tickers: matchTickers(item.emisor, item.referencia, item.simbolo ?? ''),
+        tickers: matchTickers(item.emisor),
         company: item.emisor,
         text,
         raw: {

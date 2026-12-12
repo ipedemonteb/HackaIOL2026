@@ -1,18 +1,40 @@
 // Lo que entra a la base: la salida del embedder, sin balances viejos, tablas ni repetidos.
 // Lo usan cargar.ts y evaluar.ts, así se mide exactamente lo que se carga.
-import { createReadStream } from 'node:fs'
+import { createReadStream, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
+import { matchTickers } from '../../news/src/companies.ts'
 import { periodoDe, type Fragmento } from './evidencia.ts'
 
 export type Fila = Fragmento & { vector: number[] | null }
 
-const ARCHIVO = resolve(import.meta.dirname, '../../news/data/fragmentos.jsonl')
+// Primera tanda y, si existe, la que genera `pnpm --filter news vector`. Si un link está en las dos, vale la segunda
+const DATOS = resolve(import.meta.dirname, '../../news/data')
+const ARCHIVOS = ['fragmentos.jsonl', 'vector/fragmentos.jsonl'].map((a) => resolve(DATOS, a)).filter((a) => existsSync(a))
+
+/** Los publicó otra empresa y solo nombran a Galicia o Supervielle: no son prueba de ellas */
+const AJENOS = /2CC062F4-EF0E-4CF8-AA6C-EC3B49D81B8C/i
+const esAjeno = (f: Fila) => AJENOS.test(f.link) || (f.fuente === 'CNV' && /VITALCAN/i.test(f.titulo))
 
 export const filas: Fila[] = []
-for await (const linea of createInterface({ input: createReadStream(ARCHIVO), crlfDelay: Infinity })) {
-  if (linea.trim()) filas.push(JSON.parse(linea) as Fila)
+/** Para sacarlos también de la base al cargar con --sumar */
+export const linksAjenos: string[] = []
+for (const archivo of ARCHIVOS) {
+  const tanda: Fila[] = []
+  for await (const linea of createInterface({ input: createReadStream(archivo), crlfDelay: Infinity })) {
+    if (linea.trim()) tanda.push(JSON.parse(linea) as Fila)
+  }
+  const links = new Set(tanda.map((f) => f.link))
+  const previas = filas.filter((f) => !links.has(f.link))
+  filas.length = 0
+  for (const f of previas) filas.push(f)
+  for (const f of tanda) {
+    if (esAjeno(f)) linksAjenos.push(f.link)
+    else filas.push(f)
+  }
 }
+// Las noticias se reasignan con la lista actual de empresas
+for (const f of filas) if (f.tipo === 'medio') f.tickers = matchTickers(f.titulo, f.texto)
 
 // Los balances de la SEC no dicen de qué período son: se deduce y se agrega al título, como en los de BYMA.
 // El período es la fecha que más nombran. Un 6-K puede ser otra cosa: solo es balance si la repite mucho.
@@ -21,6 +43,7 @@ const MINIMO_MENCIONES = 15
 const porLink = new Map<string, Fila[]>()
 for (const f of filas) if (/^(10-K|20-F|10-Q|6-K)$/.test(f.fuente)) porLink.set(f.link, [...(porLink.get(f.link) ?? []), f])
 for (const doc of porLink.values()) {
+  if (periodoDe(doc[0]!.titulo)) continue
   const { fuente, fecha } = doc[0]!
   const menciones = new Map<string, number>()
   for (const [, mes, dia, anio] of doc.map((f) => f.texto).join(' ').matchAll(/\b([a-z]+) (\d{1,2}), (20\d\d)\b/gi)) {
@@ -33,8 +56,8 @@ for (const doc of porLink.values()) {
 }
 
 // De los balances quedan el último anual y el último trimestral: los del medio repiten los mismos párrafos
-const CIERRE_ANUAL: Record<string, string> = { CRESY: '06-30' }
-const esAnual = (f: Fila, p: string) => /^(10-K|20-F)$/.test(f.fuente) || p.endsWith(CIERRE_ANUAL[f.tickers[0]!] ?? '12-31')
+const CIERRE_ANUAL: Record<string, string> = { CRESY: '06-30', IRS: '06-30' }
+const esAnual = (f: Fila, p: string) => /^(10-K|20-F)$/.test(f.fuente) || (f.fuente !== '10-Q' && p.endsWith(CIERRE_ANUAL[f.tickers[0]!] ?? '12-31'))
 const ultimos = new Map<string, { anual: string; cualquiera: string }>()
 for (const f of filas) {
   const p = periodoDe(f.titulo)

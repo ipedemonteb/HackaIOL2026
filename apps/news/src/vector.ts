@@ -183,11 +183,14 @@ function piezasDe(registro: NewsRecord): Pendiente[] {
     ]
   }
 
-  return cortarDocumento(registro.text).map((texto, indice) => ({
-    fragmento: { ...base, id: makeId('frag', `${registro.url}|${base.seccion}|${indice}`), texto },
-    empresa,
-    origen: registro.source,
-  }))
+  const partes = registro.secciones ?? [{ nombre: base.seccion, texto: registro.text }]
+  return partes.flatMap(({ nombre, texto }) =>
+    cortarDocumento(texto).map((trozo, indice) => ({
+      fragmento: { ...base, seccion: nombre, id: makeId('frag', `${registro.url}|${nombre}|${indice}`), texto: trozo },
+      empresa,
+      origen: registro.source,
+    })),
+  )
 }
 
 async function cargarRegistros(): Promise<NewsRecord[]> {

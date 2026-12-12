@@ -107,7 +107,8 @@ export const cnv: Source = {
     const html = await getText(PAGE, { ua: BROWSER_UA })
     const candidates = parseRows(html)
       .filter((row) => !EXCLUDED.test(row.description))
-      .map((row) => ({ row, tickers: matchTickers(row.entity, row.description) }))
+      // Solo por la entidad: la descripción puede nombrar a otra empresa (un banco acreedor, por ejemplo)
+      .map((row) => ({ row, tickers: matchTickers(row.entity) }))
     const preferred = candidates.find((candidate) => candidate.tickers.length > 0) ?? candidates[0]
     const selected = onlyOne
       ? preferred

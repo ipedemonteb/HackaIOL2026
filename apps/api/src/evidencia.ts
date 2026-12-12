@@ -30,7 +30,13 @@ export function base(): postgres.Sql {
   const url = process.env.VECTOR_DATABASE_URL || process.env.DATABASE_URL
   if (!url) throw new Error('Falta VECTOR_DATABASE_URL: es la base con los documentos (docs/deploy.md)')
   // Desde afuera, Render exige SSL
-  return (conexion ??= postgres(url, { max: 3, ssl: url.includes('.render.com') ? 'require' : undefined, onnotice: () => {} }))
+  // Si la red bloquea el 5432: VECTOR_TUNEL=127.0.0.1:55432, la punta local de un túnel SSH
+  const real = new URL(url)
+  const destino = new URL(url)
+  if (process.env.VECTOR_TUNEL) destino.host = process.env.VECTOR_TUNEL
+  const ssl = !real.hostname.endsWith('.render.com') ? undefined
+    : process.env.VECTOR_TUNEL ? { rejectUnauthorized: false, servername: real.hostname } : 'require'
+  return (conexion ??= postgres(destino.toString(), { max: 3, ssl, onnotice: () => {} }))
 }
 
 const columnas = (sql: postgres.Sql) => sql`id, tickers, tipo, fuente, seccion, fecha, link, titulo, texto`

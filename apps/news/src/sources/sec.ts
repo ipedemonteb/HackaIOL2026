@@ -2,13 +2,16 @@ import { companies } from '../companies.ts'
 import { getBuffer, getJson, getText, sleep } from '../lib/http.ts'
 import { pdfToText } from '../lib/pdf.ts'
 import { htmlToText, makeId } from '../lib/text.ts'
+import { seccionesSec } from '../lib/sec-secciones.ts'
 import { saveRaw } from '../lib/store.ts'
 import type { NewsRecord, Source } from '../types.ts'
 
 const TICKERS_URL = 'https://www.sec.gov/files/company_tickers.json'
 const FORMS = new Set(['10-K', '20-F', '10-Q', '8-K', '6-K'])
-const DAYS = 365
-const MAX_PER_COMPANY = 5
+const ANUALES = new Set(['10-K', '20-F'])
+const DAYS = 400
+/** Cupo por empresa: si no, los 6-K y 8-K dejan afuera al balance anual */
+const CUPO = { anual: 1, trimestral: 1, aviso: 3 }
 
 interface SecTicker {
   cik_str: number
@@ -22,6 +25,7 @@ interface Submissions {
     recent: {
       accessionNumber: string[]
       filingDate: string[]
+      reportDate: string[]
       form: string[]
       primaryDocument: string[]
       primaryDocDescription: string[]
@@ -46,9 +50,10 @@ function secUserAgent(): string {
 }
 
 async function secPause(): Promise<void> {
-  const wait = 130 - (Date.now() - lastRequest)
-  if (wait > 0) await sleep(wait)
-  lastRequest = Date.now()
+  // Reserva el turno antes de esperar: así se respeta el límite de la SEC aunque haya pedidos en paralelo
+  const turno = Math.max(Date.now(), lastRequest + 130)
+  lastRequest = turno
+  await sleep(turno - Date.now())
 }
 
 async function secJson<T>(url: string): Promise<T> {
@@ -88,6 +93,7 @@ async function fetchFiling(
   accession: string,
   form: string,
   filingDate: string,
+  reportDate: string,
   primaryDocument: string,
 ): Promise<NewsRecord | undefined> {
   const accessionPath = accession.replace(/-/g, '')
@@ -107,12 +113,15 @@ async function fetchFiling(
 
   const id = makeId('sec', documentUrl)
   const rawPath = await saveRaw('sec', id, extension, buffer)
+  const esBalance = ANUALES.has(form) || form === '10-Q'
+  const secciones = seccionesSec(form, text)
+  if (esBalance && !secciones.length) console.warn(`[sec] ${company.ticker} ${form}: no pude separar secciones, va entero`)
   return {
     id,
     source: 'sec',
     group: 'official',
     kind: 'documento',
-    title: `${company.name} - ${form} ${filingDate}`,
+    title: `${company.name} - ${form} ${filingDate}${esBalance && reportDate ? ` - Estados Contables ${reportDate}` : ''}`,
     summary: `${form} presentado ante la SEC el ${filingDate}.`,
     publishedAt: filingDate,
     url: documentUrl,
@@ -121,6 +130,7 @@ async function fetchFiling(
     tickers: [company.ticker],
     company: company.name,
     text,
+    ...(secciones.length > 0 && { secciones }),
     raw: {
       accession,
       form,
@@ -143,21 +153,26 @@ export const sec: Source = {
     const cutoff = new Date(Date.now() - DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     const records: NewsRecord[] = []
 
-    for (const company of companies) {
+    // SEC_RAPIDO=1: solo el balance anual de las que no tienen documentos de CNV/BYMA
+    const rapido = process.env.SEC_RAPIDO === '1'
+    const elegidas = rapido ? companies.filter((c) => !c.cuit) : companies
+    await Promise.all(elegidas.map(async (company) => {
       const entry = tickers.get(company.ticker.toUpperCase())
       if (!entry) {
         console.warn(`[sec] ${company.ticker} no está en company_tickers.json`)
-        continue
+        return
       }
       const cik = String(entry.cik_str).padStart(10, '0')
       const submissions = await secJson<Submissions>(`https://data.sec.gov/submissions/CIK${cik}.json`)
       const recent = submissions.filings.recent
-      let count = 0
+      const cantidad = { anual: 0, trimestral: 0, aviso: 0 }
 
       for (let index = 0; index < recent.form.length; index += 1) {
         const form = recent.form[index]
         const filingDate = recent.filingDate[index]
         if (!FORMS.has(form) || filingDate < cutoff) continue
+        const clase = ANUALES.has(form) ? 'anual' : form === '10-Q' ? 'trimestral' : 'aviso'
+        if (cantidad[clase] >= CUPO[clase] || (rapido && clase !== 'anual')) continue
 
         try {
           const record = await fetchFiling(
@@ -166,20 +181,20 @@ export const sec: Source = {
             recent.accessionNumber[index],
             form,
             filingDate,
+            recent.reportDate[index],
             recent.primaryDocument[index],
           )
           if (!record) continue
           records.push(record)
-          count += 1
-          if (onlyOne) return records
-          if (count >= MAX_PER_COMPANY) break
+          cantidad[clase] += 1
+          if (onlyOne) return
         } catch (error) {
           console.warn(
             `[sec] ${company.ticker} ${form} ${filingDate}: ${error instanceof Error ? error.message : String(error)}`,
           )
         }
       }
-    }
+    }))
 
     return records
   },

@@ -16,6 +16,8 @@ export interface NewsRecord {
   tickers: string[]
   company?: string
   text: string
+  /** Partes útiles de un 10-K, 20-F o 10-Q. Si están, se cortan estas en vez de `text` */
+  secciones?: { nombre: 'negocio' | 'riesgos' | 'resultados'; texto: string }[]
   raw?: Record<string, unknown>
   rawPath?: string
   fetchedAt: string
