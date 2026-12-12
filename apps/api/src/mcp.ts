@@ -67,6 +67,15 @@ const mostrar = ({ id, titulo, fuente, seccion, fecha, link, texto, posterior }:
   fragmento_id: id, titulo, fuente, seccion, fecha, link, texto, ...(posterior && { posterior }),
 })
 
+/** Forma mínima de get_portfolio (la completa está en apps/web/src/pages/Cartera.tsx) */
+type PosicionCartera = {
+  quantity: number
+  valuation: number | null
+  weight_pct: number | null
+  gain_pct: number | null
+  asset: { symbol: string; description: string; market: string; type: string; currency: string }
+}
+
 const fecha = z.iso.date().optional()
 const rubros = z.array(z.enum(RUBROS)).min(1).optional()
 const ticker = z.string().describe('Ticker de EE.UU., por ejemplo YPF')
@@ -412,6 +421,73 @@ function crearServidor() {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     ({ moneda }) => responder(IOL_DE_PRUEBA, async () => ({ cartera: await iolMcp('get_portfolio', { currency: moneda }) })),
+  )
+
+  server.registerTool(
+    'evidencia_de_mi_cartera',
+    {
+      title: 'Evidencia de mi cartera',
+      description:
+        'La cartera real del usuario en IOL, con lo último publicado sobre cada tenencia. ' +
+        'Por cada posición devuelve la tenencia tal cual la da IOL y, si el activo está cargado, sus documentos oficiales más recientes (la prueba) ' +
+        'y las noticias de medios más recientes (solo contexto), por separado. ' +
+        'Las tenencias que no están cargadas vienen sin documentos: decilo, no completes con tu memoria. ' +
+        'Usala cuando el usuario pregunta qué se publicó sobre lo que tiene, o qué cambió en sus empresas. ' +
+        'Mostrale los documentos con fuente, fecha y link, y las noticias aparte. No presentes la cartera como recomendación: ' +
+        'nada de decir qué comprar, vender, mantener o diversificar a partir de esto, ni qué va a rendir.',
+      inputSchema: {
+        moneda: z.enum(['ARS', 'USD_MEP']).default('ARS').describe('Moneda de valuación de la cartera'),
+        desde: fecha.describe('Solo documentos y noticias desde esta fecha (AAAA-MM-DD)'),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    ({ moneda, desde }) =>
+      responder(DATOS_DE_PRUEBA || IOL_DE_PRUEBA, async () => {
+        const cartera = await iolMcp<{ positions?: PosicionCartera[] }>('get_portfolio', { currency: moneda })
+        // Símbolo de IOL (PAMP, YPFD) o ticker (NVDA) -> instrumento cargado, del que hay documentos
+        const porSimbolo = new Map<string, Instrumento>()
+        for (const i of instrumentos) {
+          porSimbolo.set(i.ticker, i)
+          if (i.iol) porSimbolo.set(i.iol.simbolo.toUpperCase(), i)
+        }
+        const tenencias = await Promise.all(
+          (cartera.positions ?? []).map(async (p) => {
+            const base = {
+              simbolo: p.asset.symbol,
+              descripcion: p.asset.description,
+              mercado: p.asset.market,
+              tipo: p.asset.type,
+              cantidad: p.quantity,
+              valuacion: p.valuation,
+              peso_pct: p.weight_pct,
+              resultado_pct: p.gain_pct,
+            }
+            const i = porSimbolo.get(p.asset.symbol.toUpperCase())
+            if (!i) {
+              return {
+                ...base,
+                ticker_cargado: null,
+                documentos: 'Este activo no está en la lista cargada: acá no tenemos sus documentos.',
+                medios: 'Sin noticias cargadas de este activo.',
+              }
+            }
+            const [documentos, medios] = await Promise.all([
+              novedades('documento', { tickers: [i.ticker], desde }, 3),
+              novedades('medio', { tickers: [i.ticker], desde }, 2),
+            ])
+            return {
+              ...base,
+              ticker_cargado: i.ticker,
+              documentos: documentos.length ? documentos.map(mostrar) : 'Sin documentos cargados de este activo.',
+              medios: medios.length ? medios.map(mostrar) : 'Sin noticias cargadas de este activo.',
+            }
+          }),
+        )
+        return {
+          nota: 'Documentos oficiales y medios de lo más nuevo a lo más viejo, por tenencia. Lo que no está cargado queda declarado, no se completa.',
+          tenencias,
+        }
+      }),
   )
 
   registrarMercado(server)
