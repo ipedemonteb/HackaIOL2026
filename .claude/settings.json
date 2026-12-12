@@ -9,8 +9,6 @@
     ],
     "deny": [
       "Read(./.env)",
-      "mcp__iol__accept_ddjj",
-      "mcp__iol__place_order",
       "mcp__iol__cancel_order",
       "mcp__iol__place_caucion",
       "mcp__iol__subscribe_fci",
