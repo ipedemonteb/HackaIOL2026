@@ -123,21 +123,24 @@ Un archivo aparte (`apps/api/src/instrumentos.ts`), con una fila por empresa, fo
 - Siempre hay un resultado "más parecido", aunque sea malo. Hace falta un puntaje mínimo, a calibrar con datos reales, para poder responder "no encontramos evidencia".
 
 ## 6. Cómo se actualiza
-Noticias cada 15 minutos y SEC cada hora. Si el hosting se apaga sin uso, también al despertar.
+Noticias cada 15 minutos; SEC y CNV/BYMA cada hora. Si el hosting se apaga sin uso, también al despertar.
 
 **Cada corrida**
-1. Consultar la SEC y los feeds.
+1. Consultar las fuentes de los emisores (SEC, CNV/BYMA) y los feeds.
 2. Descartar los `link` que ya están en la base, **antes** de embeber.
 3. Cortar y embeber solo lo nuevo. Las noticias no se embeben.
 4. Insertar todos los fragmentos de un documento en una sola operación. Si el link está, el documento está completo; si algo falla, se reintenta en la corrida siguiente.
 5. Borrar lo que ya no va, según la tabla. Siempre después de insertar.
 
-Lo ya cargado no se recalcula: una corrección ante la SEC sale como documento nuevo, con otro link. Solo se rehace todo si cambia el modelo o la forma de cortar.
+Lo ya cargado no se recalcula: una corrección sale como documento nuevo, con otro link. Solo se rehace todo si cambia el modelo o la forma de cortar.
 
 | Tipo | Qué se conserva | Cómo se borra |
 |---|---|---|
 | 10-K / 20-F | Solo el último por empresa | Misma `fuente` y ticker, con `fecha` anterior a la del nuevo |
+| Estados contables anuales y memoria (CNV) | Solo los últimos por empresa | Igual que el 10-K, pero con `seccion != 'aviso'` |
 | 8-K / 6-K | 6 meses | Por `fecha` |
+| Hechos relevantes (CNV/BYMA) | 6 meses | Por `fecha`, con `seccion = 'aviso'` |
+| Prospectos y condiciones de emisión | Mientras el activo esté vigente | Por `link`, cuando vencen todos los activos que cubre |
 | Noticias | 30 días | Por `fecha` |
 | Fichas | La versión actual | Se pisan por `id` con `mergeInsert` |
 
@@ -147,6 +150,7 @@ Se borra por columnas, nunca por vector:
 ```ts
 await tabla.delete(`fuente = '10-K' AND array_has(tickers, 'VST') AND fecha < '2027-02-26'`)
 ```
+- En CNV/BYMA la `fuente` no alcanza: balances y hechos relevantes pueden llegar con la misma. Por eso se filtra también por `seccion`.
 - **A probar:** `array_has` sobre `tickers`. Si falla, buscar los `link` viejos de la empresa y borrar por `link`.
 - Las canastas no se rompen: guardan su propia copia de la cita, la fecha y el link.
 - `optimize()` una vez por día compacta los archivos y limpia versiones viejas. Con pocos miles de filas no hace falta índice vectorial.
