@@ -35,12 +35,29 @@ export type OrdenPreparada = {
   avisos: string[]
 }
 
-/** Compra a precio de mercado por monto. Valida en IOL y devuelve el enlace de confirmación. */
-export async function prepararOrden(i: Operable, monto: number, citas: Prueba[] = [], canastaId?: string): Promise<OrdenPreparada> {
+export type Moneda = 'ARS' | 'USD'
+
+/** En BYMA la especie en dólares (MEP) es la misma con una D al final (GD30 → GD30D, AAPL → AAPLD). Se confirma con la cotización. */
+async function especie(i: Operable, moneda: Moneda): Promise<string> {
+  const { simbolo, mercado } = i.iol
+  if (mercado !== 'BCBA') {
+    if (moneda === 'ARS') throw new Rechazo(`${i.nombre} opera en ${mercado}, solo en dólares.`)
+    return simbolo
+  }
+  if (moneda === 'ARS') return simbolo
+  const enDolares = `${simbolo}D`
+  const { trade } = await iolMcp<Quote>('get_asset_quote', { symbol: enDolares, market: mercado, term: 't1' }).catch(() => ({ trade: null }))
+  if (trade?.lot_price.currency !== 'USD') throw new Rechazo(`${i.nombre} no cotiza en dólares en IOL. Se puede comprar en pesos.`)
+  return enDolares
+}
+
+/** Compra a precio de mercado por monto, en pesos o dólares. Valida en IOL y devuelve el enlace de confirmación. */
+export async function prepararOrden(i: Operable, monto: number, moneda: Moneda, citas: Prueba[] = [], canastaId?: string): Promise<OrdenPreparada & { simbolo: string }> {
   if (i.clase === 'fondo') throw new Rechazo(`${i.nombre} es un fondo: suscribirlo desde acá todavía no está conectado.`)
+  const simbolo = await especie(i, moneda)
   const r = await validarOrden(
     {
-      asset: i.iol.simbolo,
+      asset: simbolo,
       market: i.iol.mercado,
       side: 'buy',
       type: 'market',
@@ -55,6 +72,7 @@ export async function prepararOrden(i: Operable, monto: number, citas: Prueba[] 
   )
   const costos = totalCostos(r.costos)
   return {
+    simbolo,
     moneda: r.costos.amount.currency,
     monto,
     costos,

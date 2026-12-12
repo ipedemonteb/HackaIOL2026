@@ -100,7 +100,7 @@ function enCanasta(p: Pendiente, evento: Parameters<typeof anotar>[1]) {
 }
 const tickerDe = (p: Pendiente) => p.citas[0]?.ticker ?? p.orden.asset
 const operacion = (p: Pendiente) =>
-  `${p.orden.side === 'buy' ? 'Compra' : 'Venta'}${p.orden.amount != null ? ` por ${p.orden.amount.toLocaleString('es-AR')}` : ''}`
+  `${p.orden.side === 'buy' ? 'Compra' : 'Venta'}${p.orden.amount != null ? ` por ${p.costos.amount.currency} ${p.orden.amount.toLocaleString('es-AR')}` : ''}`
 
 export function ordenPendiente(id: string) {
   const p = pendientes.get(id)

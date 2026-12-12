@@ -76,7 +76,7 @@ app.get('/ordenes/:id', (c) => {
   const costos = html`<ul><li>Monto: ${p.costos.amount.currency} ${p.costos.amount.value}</li><li>Comisión: ${p.costos.commission.value}</li>${Object.entries(p.costos.regulatory_fees ?? {}).map(([k, d]) => html`<li>${k}: ${d?.value}</li>`)}</ul><p><small>${AVISO_COSTOS}</small></p>`
   return c.html(
     pagina(html`<h1>${o.side === 'buy' ? 'Comprar' : 'Vender'} ${o.asset} (${o.market})</h1>
-<p>${o.type === 'market' ? 'A precio de mercado' : html`Límite ${o.limit_price}`} · ${o.quantity != null ? html`${o.quantity} unidades` : html`monto ${o.amount}`} · plazo ${o.settlement_term.toUpperCase()}</p>
+<p>${o.type === 'market' ? 'A precio de mercado' : html`Límite ${o.limit_price}`} · ${o.quantity != null ? html`${o.quantity} unidades` : html`monto ${p.costos.amount.currency} ${o.amount}`} · plazo ${o.settlement_term.toUpperCase()}</p>
 <h2>Costos estimados por IOL</h2>${costos}
 ${p.citas.length ? html`<h2>Pruebas</h2>${p.citas.map((ci) => html`<blockquote>"${ci.cita}"<br><small>${ci.titulo} · ${ci.fuente}, ${ci.fecha} · <a href="${ci.link}">documento</a></small>${ci.posterior ? html`<br><small>⚠️ ${ci.posterior.aviso} <a href="${ci.posterior.link}">Ver el posterior</a></small>` : ''}</blockquote>`)}` : ''}
 <form method="post" action="/api/ordenes/${p.id}/confirmar" onsubmit="this.querySelector('button').disabled=true"><button style="font-size:1.1rem;padding:.6rem 1.2rem">Confirmar orden</button></form>

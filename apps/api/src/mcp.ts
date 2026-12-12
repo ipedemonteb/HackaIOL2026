@@ -346,7 +346,13 @@ function crearServidor() {
       inputSchema: {
         canasta_id: z.string(),
         ordenes: z
-          .array(z.object({ ticker, monto: z.number().positive().describe('Monto en pesos que indicó el usuario') }))
+          .array(z.object({
+              ticker,
+              monto: z.number().positive().describe('Monto que indicó el usuario'),
+              moneda: z
+                .enum(['ARS', 'USD'])
+                .describe('Moneda del monto, como la dijo el usuario: ARS (pesos) o USD (dólares MEP). Si no quedó claro, preguntale.'),
+            }))
           .min(1)
           .max(10),
       },
@@ -357,7 +363,7 @@ function crearServidor() {
         const canasta = canastaDe(canasta_id, dueno())
         const pruebas = await conPosterior(canasta.pruebas)
         // Primero se controla todo: si una no cumple, no se prepara ninguna
-        const controlar = () => ordenes.map(({ ticker, monto }) => {
+        const controlar = () => ordenes.map(({ ticker, monto, moneda }) => {
           const i = cargado(ticker)
           const citas = pruebas.filter((p) => p.ticker === i.ticker)
           if (!citas.length) {
@@ -369,7 +375,7 @@ function crearServidor() {
           }
           if (!esOperable(i)) throw new Rechazo(`${i.nombre} es solo informativo: no se puede operar desde acá.`)
           if (!vigentes().includes(i)) throw new Rechazo(`${i.nombre} ya cerró.`)
-          return { i, monto, citas }
+          return { i, monto, moneda, citas }
         })
         let listas: ReturnType<typeof controlar>
         try {
@@ -384,10 +390,10 @@ function crearServidor() {
         return {
           estado: 'Pendiente de confirmación del usuario. No se envió ninguna orden.',
           ordenes: await Promise.all(
-            listas.map(async ({ i, monto, citas }) => {
+            listas.map(async ({ i, monto, moneda, citas }) => {
               const datos = { ticker: i.ticker, nombre: i.nombre, simbolo: i.iol.simbolo, mercado: i.iol.mercado }
               try {
-                const o = await prepararOrden(i, monto, citas, canasta.id)
+                const o = await prepararOrden(i, monto, moneda, citas, canasta.id)
                 anotar(canasta, {
                   tipo: 'orden_preparada',
                   ticker: i.ticker,
