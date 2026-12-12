@@ -78,9 +78,29 @@ export async function validarOrden(orden: OrdenIol, citas: Prueba[], canastaId?:
 
   const id = randomUUID()
   const vence = Date.now() + VENCE_MS
-  pendientes.set(id, { id, validationId: v.validation_id, orden, citas, vence, costos, sesion: sesionActual(), canastaId })
+  const p: Pendiente = { id, validationId: v.validation_id, orden, citas, vence, costos, sesion: sesionActual(), canastaId }
+  pendientes.set(id, p)
+  // Si nadie la confirmó a tiempo, queda anotado en la canasta
+  setTimeout(() => {
+    if (pendientes.get(id) !== p) return
+    pendientes.delete(id)
+    enCanasta(p, { tipo: 'orden_vencida', ticker: tickerDe(p), detalle: `${operacion(p)}: venció el enlace sin que la confirmes. No se envió nada a IOL.` })
+  }, VENCE_MS).unref()
   return { link: `${PUBLIC_URL}/api/ordenes/${id}`, vence: new Date(vence).toISOString(), costos, avisos }
 }
+
+// En la bitácora de la canasta de donde salió, con el ticker de sus citas
+function enCanasta(p: Pendiente, evento: Parameters<typeof anotar>[1]) {
+  if (!p.canastaId) return
+  try {
+    anotar(verCanasta(p.canastaId), evento)
+  } catch (err) {
+    console.error('No se pudo anotar en la canasta:', (err as Error).message)
+  }
+}
+const tickerDe = (p: Pendiente) => p.citas[0]?.ticker ?? p.orden.asset
+const operacion = (p: Pendiente) =>
+  `${p.orden.side === 'buy' ? 'Compra' : 'Venta'}${p.orden.amount != null ? ` por ${p.orden.amount.toLocaleString('es-AR')}` : ''}`
 
 export function ordenPendiente(id: string) {
   const p = pendientes.get(id)
@@ -104,19 +124,10 @@ export async function confirmarOrden(id: string) {
     'place_order',
     { validation_id: p.validationId, ...p.orden },
   )
-  // En la bitácora de la canasta de donde salió, con el ticker de sus citas
-  const enCanasta = (evento: Parameters<typeof anotar>[1]) => {
-    if (!p.canastaId) return
-    try {
-      anotar(verCanasta(p.canastaId), evento)
-    } catch (err) {
-      console.error('No se pudo anotar en la canasta:', (err as Error).message)
-    }
-  }
-  const ticker = p.citas[0]?.ticker ?? p.orden.asset
+  const ticker = tickerDe(p)
   if (result.status === 'rejected') {
     const mensaje = `IOL rechazó la orden: ${result.messages.map((m) => m.message).join(' ')}`
-    enCanasta({ tipo: 'rechazada', ticker, detalle: `Al confirmar: ${mensaje}` })
+    enCanasta(p, { tipo: 'rechazada', ticker, detalle: `Al confirmar: ${mensaje}` })
     return { estado: 'rechazada' as const, mensaje }
   }
   const fila: Confirmada = {
@@ -124,11 +135,10 @@ export async function confirmarOrden(id: string) {
     canasta_id: p.canastaId,
   }
   guardar(`orden:${result.order_id}`, fila)
-  const monto = p.orden.amount != null ? ` por ${p.orden.amount.toLocaleString('es-AR')}` : ''
-  enCanasta({
+  enCanasta(p, {
     tipo: 'orden_enviada',
     ticker,
-    detalle: `${p.orden.side === 'buy' ? 'Compra' : 'Venta'}${monto} confirmada por el usuario y enviada a IOL (orden n.º ${result.order_id}).`,
+    detalle: `${operacion(p)} confirmada por el usuario y enviada a IOL (orden n.º ${result.order_id}).`,
   })
   return { estado: 'enviada' as const, order_id: result.order_id }
 }
