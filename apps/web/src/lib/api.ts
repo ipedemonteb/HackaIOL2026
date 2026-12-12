@@ -95,6 +95,18 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return datos as T
 }
 
+const cacheGet = new Map<string, { hasta: number; valor: Promise<unknown> }>()
+
+/** GET de datos públicos con caché en memoria: volver a una página no repite los pedidos. */
+export function apiCache<T>(path: string, ms = 30_000): Promise<T> {
+  const hit = cacheGet.get(path)
+  if (hit && hit.hasta > Date.now()) return hit.valor as Promise<T>
+  const valor = api<T>(path)
+  valor.catch(() => cacheGet.delete(path))
+  cacheGet.set(path, { hasta: Date.now() + ms, valor })
+  return valor
+}
+
 export function entrarConIol() {
   const volver = window.location.pathname + window.location.search
   window.location.href = '/api/auth/login?volver=' + encodeURIComponent(volver)

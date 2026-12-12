@@ -15,6 +15,7 @@ import {
 } from '@/components/piezas'
 import {
   api,
+  apiCache,
   CLASE_LABEL,
   fmtFecha,
   type Cotizacion,
@@ -64,7 +65,7 @@ export default function Inicio() {
 
   useEffect(() => {
     let vigente = true
-    api<{ rubros: string[]; instrumentos: Instrumento[] }>('/api/instrumentos')
+    apiCache<{ rubros: string[]; instrumentos: Instrumento[] }>('/api/instrumentos', 300_000)
       .then((r) => {
         if (!vigente) return
         setRubros(r.rubros ?? [])
@@ -73,21 +74,21 @@ export default function Inicio() {
       .catch((e: unknown) => {
         if (vigente) setErrorTemas(e instanceof Error ? e.message : 'No se pudieron cargar los temas.')
       })
-    api<{ novedades: Fragmento[] }>('/api/novedades?tipo=documento')
+    apiCache<{ novedades: Fragmento[] }>('/api/novedades?tipo=documento', 60_000)
       .then((r) => {
         if (vigente) setDocsOficiales(r.novedades ?? [])
       })
       .catch((e: unknown) => {
         if (vigente) setErrorNovedades(e instanceof Error ? e.message : 'No se pudieron cargar las novedades.')
       })
-    api<{ novedades: Fragmento[] }>('/api/novedades?tipo=medio')
+    apiCache<{ novedades: Fragmento[] }>('/api/novedades?tipo=medio', 60_000)
       .then((r) => {
         if (vigente) setMedios(r.novedades ?? [])
       })
       .catch((e: unknown) => {
         if (vigente) setErrorNovedades(e instanceof Error ? e.message : 'No se pudieron cargar las novedades.')
       })
-    api<{ cotizaciones: Cotizacion[] }>(`/api/cotizaciones?simbolos=${PANEL.join(',')}`)
+    apiCache<{ cotizaciones: Cotizacion[] }>(`/api/cotizaciones?simbolos=${PANEL.join(',')}`)
       .then((r) => {
         if (vigente) setPanel(r.cotizaciones ?? [])
       })

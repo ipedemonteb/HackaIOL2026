@@ -51,7 +51,7 @@ const canasta = ({ dueno: _, ...c }: Canasta) => c
 export const web = new Hono()
 
 // Market data: con la cuenta del equipo; si no está vinculada, con la de quien está logueado.
-for (const ruta of ['/instrumentos/:ticker', '/cotizaciones', '/historico']) {
+for (const ruta of ['/cotizaciones', '/historico']) {
   web.use(ruta, async (c, next) => {
     const propia = sesionDe(c)
     return !equipo.vinculada && propia?.vinculada ? conSesion(propia, next) : next()
@@ -68,13 +68,10 @@ web.get('/instrumentos', (c) => {
 web.get('/instrumentos/:ticker', async (c) => {
   const i = buscarInstrumento(c.req.param('ticker'))
   if (!i) return c.json({ error: 'Ese activo no está cargado.' }, 404)
+  // La cotización va aparte (/cotizaciones): así la página no espera a IOL para mostrar los documentos
   const filtro = { tickers: [i.ticker] }
-  const [cotizacion, documentos, medios] = await Promise.all([
-    i.iol && i.clase !== 'fondo' ? cotizarConCache(i.iol.simbolo, i.iol.mercado) : null,
-    novedades('documento', filtro, 10),
-    novedades('medio', filtro, 10),
-  ])
-  return c.json({ instrumento: instrumento(i), cotizacion, documentos: documentos.map(fragmento), medios: medios.map(fragmento) })
+  const [documentos, medios] = await Promise.all([novedades('documento', filtro, 10), novedades('medio', filtro, 10)])
+  return c.json({ instrumento: instrumento(i), documentos: documentos.map(fragmento), medios: medios.map(fragmento) })
 })
 
 web.get('/buscar', async (c) => {

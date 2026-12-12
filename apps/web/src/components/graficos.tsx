@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
-import { api, fmtNumero, fmtPct, type Cotizacion } from '@/lib/api'
+import { apiCache, fmtNumero, fmtPct, type Cotizacion } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 type Punto = { fecha: string; cierre: number; volumen: number }
@@ -31,7 +31,7 @@ export function GraficoPrecio({ simbolo, mercado = 'BCBA', alto = 'h-64' }: { si
     setBarras(null)
     setError(null)
     const qs = new URLSearchParams({ simbolo, mercado, dias: String(dias) })
-    api<{ barras: Punto[] }>(`/api/historico?${qs.toString()}`)
+    apiCache<{ barras: Punto[] }>(`/api/historico?${qs.toString()}`, 300_000)
       .then((r) => vigente && setBarras(r.barras))
       .catch((e: unknown) => vigente && setError(e instanceof Error ? e.message : 'No se pudo traer el histórico.'))
     return () => {

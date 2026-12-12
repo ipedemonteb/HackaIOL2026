@@ -1,11 +1,13 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { SearchX } from 'lucide-react'
 import { EstadoVacio, Footer, Header, Pagina } from '@/components/piezas'
-import Activo from '@/pages/Activo'
-import Canasta from '@/pages/Canasta'
-import Cartera from '@/pages/Cartera'
+import { Spinner } from '@/components/ui/spinner'
 import Inicio from '@/pages/Inicio'
-import MisCanastas from '@/pages/MisCanastas'
+// El resto de las páginas se baja recién cuando se visita
+const Activo = lazy(() => import('@/pages/Activo'))
+const Canasta = lazy(() => import('@/pages/Canasta'))
+const Cartera = lazy(() => import('@/pages/Cartera'))
+const MisCanastas = lazy(() => import('@/pages/MisCanastas'))
 import { Link, useRuta } from '@/lib/router'
 
 export default function App() {
@@ -44,7 +46,9 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
-      <main className="flex-1">{pagina}</main>
+      <main className="flex-1">
+        <Suspense fallback={<Spinner className="mx-auto mt-16 size-6 text-muted-foreground" />}>{pagina}</Suspense>
+      </main>
       <Footer />
     </div>
   )

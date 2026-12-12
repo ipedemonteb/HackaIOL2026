@@ -3,6 +3,7 @@ import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { basicAuth } from 'hono/basic-auth'
+import { compress } from 'hono/compress'
 import { html } from 'hono/html'
 import { HTTPException } from 'hono/http-exception'
 import { claveValida, PUBLIC_URL } from './config.ts'
@@ -89,6 +90,12 @@ app.onError((err, c) => {
 // En el deploy la API también sirve la web compilada (en local la sirve Vite)
 const WEB = resolve(import.meta.dirname, '../../web/dist')
 const servidor = new Hono()
+servidor.use(compress())
+// Los assets de Vite llevan hash en el nombre: se pueden cachear para siempre
+servidor.use('/assets/*', async (c, next) => {
+  await next()
+  if (c.res.ok) c.header('Cache-Control', 'public, max-age=31536000, immutable')
+})
 servidor.route('/', app)
 servidor.route('/', oauth)
 servidor.all('/api/*', (c) => c.json({ error: 'No existe' }, 404))

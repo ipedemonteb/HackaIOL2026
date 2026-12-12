@@ -7,6 +7,7 @@ import { GraficoPrecio } from '@/components/graficos'
 import { Chip, EstadoVacio, ErrorVisible, FragmentoItem, MarcaContexto, Pagina, Variacion, Volver } from '@/components/piezas'
 import {
   api,
+  apiCache,
   CLASE_LABEL,
   ErrorApi,
   fmtFechaHora,
@@ -18,7 +19,6 @@ import {
 
 type Detalle = {
   instrumento: Instrumento
-  cotizacion: Cotizacion | null
   documentos: Fragmento[]
   medios: Fragmento[]
 }
@@ -26,31 +26,56 @@ type Detalle = {
 export default function Activo({ ticker }: { ticker: string }) {
   const [datos, setDatos] = useState<Detalle | null>(null)
   const [cargando, setCargando] = useState(true)
-  const [refrescando, setRefrescando] = useState(false)
   const [status, setStatus] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // La cotización viene aparte para no frenar la página esperando a IOL
+  const [cotizacion, setCotizacion] = useState<Cotizacion | null>(null)
+  const [refrescando, setRefrescando] = useState(false)
 
-  const cargar = useCallback(async (esRefresco = false) => {
-    if (esRefresco) setRefrescando(true)
-    else setCargando(true)
+  const cargar = useCallback(async () => {
+    setCargando(true)
     setError(null)
     setStatus(null)
     try {
-      const r = await api<Detalle>(`/api/instrumentos/${encodeURIComponent(ticker)}`)
-      setDatos(r)
+      setDatos(await apiCache<Detalle>(`/api/instrumentos/${encodeURIComponent(ticker)}`, 60_000))
     } catch (e) {
       if (e instanceof ErrorApi) setStatus(e.status)
       setError(e instanceof Error ? e.message : 'No se pudo cargar este activo.')
       setDatos(null)
     } finally {
       setCargando(false)
-      setRefrescando(false)
     }
   }, [ticker])
+
+  const conPrecio = datos?.instrumento.simbolo && datos.instrumento.clase !== 'fondo' ? datos.instrumento : null
+  const simbolo = conPrecio?.simbolo ?? null
+  const mercado = conPrecio?.mercado ?? 'BCBA'
+
+  const cotizar = useCallback(
+    async (esRefresco = false) => {
+      if (!simbolo) return
+      setRefrescando(true)
+      const qs = new URLSearchParams({ simbolos: simbolo, mercado })
+      const path = `/api/cotizaciones?${qs.toString()}`
+      try {
+        const r = esRefresco ? await api<{ cotizaciones: Cotizacion[] }>(path) : await apiCache<{ cotizaciones: Cotizacion[] }>(path)
+        setCotizacion(r.cotizaciones[0] ?? null)
+      } catch (e) {
+        setCotizacion({ simbolo, mercado, error: e instanceof Error ? e.message : 'No se pudo cotizar.' })
+      } finally {
+        setRefrescando(false)
+      }
+    },
+    [simbolo, mercado],
+  )
 
   useEffect(() => {
     void cargar()
   }, [cargar])
+
+  useEffect(() => {
+    void cotizar()
+  }, [cotizar])
 
   if (cargando) {
     return (
@@ -90,7 +115,7 @@ export default function Activo({ ticker }: { ticker: string }) {
     )
   }
 
-  const { instrumento, cotizacion, documentos, medios } = datos
+  const { instrumento, documentos, medios } = datos
 
   return (
     <Pagina className="gap-8">
@@ -172,14 +197,16 @@ export default function Activo({ ticker }: { ticker: string }) {
             <h2 id="titulo-cotizacion" className="text-sm font-semibold">
               Cotización
             </h2>
-            <Button variant="ghost" size="sm" onClick={() => void cargar(true)} disabled={refrescando}>
+            <Button variant="ghost" size="sm" onClick={() => void cotizar(true)} disabled={refrescando || !conPrecio}>
               {refrescando ? <Spinner /> : <RefreshCw />}
               Actualizar
             </Button>
           </div>
           <div className="px-5 py-4">
-            {cotizacion === null ? (
+            {!conPrecio ? (
               <p className="text-sm text-muted-foreground">Sin cotización de mercado para este activo.</p>
+            ) : cotizacion === null ? (
+              <Skeleton className="h-48 w-full" />
             ) : (
               <PanelCotizacion cotizacion={cotizacion} />
             )}
