@@ -1,13 +1,13 @@
 # Blueprint de Render. Explicación en docs/deploy.md
 # Gratis: 1 GB, una por cuenta, y vence a los 30 días de creada
 databases:
-  - name: hacka-iol-db
+  - name: raglaton-db
     plan: free
     region: virginia
 
 services:
   - type: web
-    name: hacka-iol-2026
+    name: raglaton
     runtime: node
     plan: free
     region: virginia
@@ -22,7 +22,7 @@ services:
         value: 22.19.0
       - key: DATABASE_URL
         fromDatabase:
-          name: hacka-iol-db
+          name: raglaton-db
           property: connectionString
       - key: TEAM_KEY
         generateValue: true

@@ -1,4 +1,4 @@
-# Sin prueba no hay orden (nombre provisorio)
+# Raglaton
 
 > Documento de trabajo. `[ ]` es una decisión abierta. "Sugerencia" es una propuesta, no algo decidido.
 
@@ -160,7 +160,7 @@ Todo gratis: server en Render, embeddings por API en Cloudflare, actualización 
 ## 6. Decisiones abiertas
 
 ### Producto
-- [ ] Nombre:
+- [x] Nombre: Raglaton
 - [ ] ¿Para quién es? Sugerencia: quien ya usa una IA e invierte, o quiere empezar, y no sabe en qué activo poner sus ideas.
 - [ ] ¿Qué categorías tiene el mapa? ¿Fijas o según el tema? Sugerencia: pocas y fijas (lo vende, lo provee, lo usa, lo amenaza).
 - [ ] ¿Cómo separamos "central en el negocio" de "apenas una mención"? Es clave: hoy casi todas nombran la IA.

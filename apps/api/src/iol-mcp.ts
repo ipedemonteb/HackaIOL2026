@@ -59,7 +59,7 @@ export class SesionIol {
     },
     get clientMetadata() {
       return {
-        client_name: 'HackaIOL 2026',
+        client_name: 'Raglaton',
         redirect_uris: [`${PUBLIC_URL}/api/iol/callback`],
         grant_types: ['authorization_code', 'refresh_token'],
         response_types: ['code'],
@@ -91,7 +91,7 @@ export class SesionIol {
   private transport = () => new StreamableHTTPClientTransport(SERVER, { authProvider: this.provider })
 
   private async connect(): Promise<Client> {
-    const c = new Client({ name: 'hackaiol-api', version: '0.1.0' })
+    const c = new Client({ name: 'raglaton', version: '0.1.0' })
     await c.connect(this.transport()) // sin tokens válidos tira UnauthorizedError y deja authUrl
     c.onclose = () => this.client === c && (this.client = undefined)
     return (this.client = c)

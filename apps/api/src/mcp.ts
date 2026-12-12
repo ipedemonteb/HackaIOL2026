@@ -73,7 +73,7 @@ const ticker = z.string().describe('Ticker de EE.UU., por ejemplo YPF')
 const dueno = () => (sesionActual().equipo ? undefined : sesionActual().usuario)
 
 function crearServidor() {
-  const server = new McpServer({ name: 'sin-prueba-no-hay-orden', version: '0.1.0' }, { instructions: INSTRUCCIONES })
+  const server = new McpServer({ name: 'raglaton', version: '0.1.0' }, { instructions: INSTRUCCIONES })
 
   server.registerTool(
     'buscar_evidencia',

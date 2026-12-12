@@ -67,8 +67,8 @@ GitHub Actions (cada día) ─────┼──► Base en Hugging Face ─�
 
 ## 5. Cómo se deploya
 1. En Render: New > Blueprint, elegir el repo y completar las variables. La configuración está en `render.yaml`.
-2. Abrir `https://<servicio>.onrender.com/api/iol/login` y entrar con la **comitente de prueba** del equipo. Una sola vez.
-3. En Claude, agregar un conector personalizado con `https://<servicio>.onrender.com/api/mcp` y entrar con la cuenta de IOL propia.
+2. Abrir `https://raglaton.onrender.com/api/iol/login` y entrar con la **comitente de prueba** del equipo. Una sola vez.
+3. En Claude, agregar un conector personalizado con `https://raglaton.onrender.com/api/mcp` y entrar con la cuenta de IOL propia.
 4. Configurar un monitor externo gratis (UptimeRobot o similar) que pida `/api/health` cada 10 minutos.
 
 Los deploys siguientes son manuales, desde el panel de Render. Un reinicio no borra sesiones ni canastas.
