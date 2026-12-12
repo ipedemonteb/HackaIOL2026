@@ -79,7 +79,7 @@ dataset → normalizar → elegir secciones → cortar → embeber → guardar
    Se embebe:  title: Vistra | 10-K 2025 | negocio | text: Data centers are increasing...
    Se guarda:  Data centers are increasing...
    ```
-5. **Guardar.** Una fila por fragmento en LanceDB. Volver a correr la carga no duplica. Las noticias van en una tabla aparte, `noticias`, con los mismos campos pero sin vector: se buscan por ticker y fecha.
+5. **Guardar.** Una fila por fragmento en Postgres con `pgvector` (`apps/api/src/cargar.ts`). Volver a correr la carga no duplica. Las noticias van en la misma tabla, sin vector: se buscan por ticker y fecha.
 
 **Los números no se embeben.** Para el modelo, "ingresos 4.200" e "ingresos 1.300" son casi lo mismo. Si más adelante queremos mostrarlos, van a una tabla común (`ticker, período, métrica, valor`). Por ahora quedan afuera.
 
@@ -154,4 +154,4 @@ await tabla.delete(`fuente = '10-K' AND array_has(tickers, 'VST') AND fecha < '2
 - **A probar:** `array_has` sobre `tickers`. Si falla, buscar los `link` viejos de la empresa y borrar por `link`.
 - Las canastas no se rompen: guardan su propia copia de la cita, la fecha y el link.
 - `optimize()` una vez por día compacta los archivos y limpia versiones viejas. Con pocos miles de filas no hace falta índice vectorial.
-- El server no tiene disco persistente: al arrancar baja la última base publicada en Hugging Face.
+- La carga actual conserva dos balances por empresa: el último anual, que es el más completo, y el último trimestral.

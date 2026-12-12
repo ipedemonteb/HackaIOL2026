@@ -8,7 +8,7 @@
 
 ```
 Mac (carga inicial, una vez) ──┐
-GitHub Actions (cada día) ─────┼──► Base en Hugging Face ──► Server en Render ◄── IA del usuario / web
+GitHub Actions (cada día) ─────┼──► Postgres de Render ────► Server en Render ◄── IA del usuario / web
                                │                              │
                                └──► Cloudflare Workers AI ◄───┘
                                     (convierte texto en vectores)
@@ -22,7 +22,7 @@ GitHub Actions (cada día) ─────┼──► Base en Hugging Face ─�
 | Embeddings | Cloudflare Workers AI, `@cf/google/embeddinggemma-2` | 10.000 neuronas/día; gasta 154 por millón de tokens, unos 65 millones de tokens/día |
 | Carga inicial | Una Mac, una vez | - |
 | Documentos nuevos | GitHub Actions, una vez por día | Sin límite de minutos en repos públicos |
-| Base LanceDB | Dataset **privado** en Hugging Face | Límite de tamaño **sin verificar** |
+| Base vectorial | El mismo Postgres de Render, con `pgvector` (tabla `fragmentos`) | Ocupa entre 35 y 70 MB de 1 GB. Que el plan gratis permita `pgvector`: **sin verificar** |
 | Sesiones, canastas y órdenes | Postgres de Render | 1 GB, una base por cuenta, **vence a los 30 días** |
 | Noticias | El server, cada 15 min | No usan vectores |
 
@@ -31,11 +31,9 @@ GitHub Actions (cada día) ─────┼──► Base en Hugging Face ─�
 - **La base y los textos nunca van al repo**, que es público. Tampoco como artefactos de Actions.
 
 ## 2. Cómo se actualiza la base
-1. La Mac genera la base y la sube a Hugging Face.
-2. El server la baja al arrancar.
-3. Cada día, Actions baja la base, suma lo nuevo, borra lo viejo (reglas en `base-vectorial.md`, sección 6) y la vuelve a subir.
-4. Actions le avisa al server, que baja la versión nueva sin reiniciarse.
-5. Las noticias las trae el server. Si se reinicia, las vuelve a bajar de los feeds.
+1. La Mac genera `apps/news/data/fragmentos.jsonl` y `pnpm --filter api cargar` lo limpia y lo carga en Postgres. Reemplaza todo en una transacción: se puede repetir.
+2. El server consulta Postgres directamente: no baja nada ni hay que reiniciarlo.
+3. **Pendiente:** sumar documentos nuevos cada día desde Actions, con las reglas de `base-vectorial.md`, sección 6.
 
 ## 3. Cuentas y accesos
 **Cada persona opera con su cuenta de IOL.** Al conectar el MCP, su IA abre el login de IOL; en la web, "Entrar con IOL". Nunca vemos la contraseña.
@@ -68,7 +66,7 @@ Sin esto la web anda, pero quien no entró con su cuenta no ve precios ni gráfi
 | `DATABASE_URL` | Render (la completa solo) | Postgres |
 | `IOL_USERNAME`, `IOL_PASSWORD` | Render | Estimar costos por REST. Comitente de prueba |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Render, GitHub y `.env` | Embeddings. Token con permiso solo de Workers AI |
-| `HF_TOKEN`, `HF_DATASET` | Render (lectura), GitHub y `.env` (escritura) | Bajar y subir la base |
+| `VECTOR_DATABASE_URL` | Solo `.env` | External Database URL de Render, para cargar los documentos y buscar en local. Necesita el puerto 5432: algunas redes wifi lo bloquean |
 | `SEC_CONTACT` | GitHub y `.env` | Identificarnos ante la SEC |
 
 `PUBLIC_URL` y `WEB_URL` no hacen falta en Render: se usa la dirección que asigna.
@@ -106,7 +104,7 @@ Los deploys siguientes son manuales, desde el panel de Render. Un reinicio no bo
 - [ ] Conectarlo a Claude y entrar con una cuenta de prueba real (hasta ahora se probó con un IOL simulado)
 - [ ] Vincular la cuenta del equipo
 - [ ] Monitor externo para que no se duerma
-- [ ] Carga inicial desde la Mac y subida a Hugging Face
-- [ ] El server baja la base y busca en LanceDB
+- [x] El server busca en Postgres con `pgvector`
+- [ ] Carga inicial: `VECTOR_DATABASE_URL` (External Database URL de Render) en `.env` y `pnpm --filter api cargar`. Antes de deployar
 - [ ] Noticias cada 15 min en el server
 - [ ] Action diario de documentos

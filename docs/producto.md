@@ -108,7 +108,7 @@ IA del usuario ──► Nuestro MCP ──► MCP de IOL (cartera, precios, val
 |---|---|---|
 | Embeddings | EmbeddingGemma 2, por API (Cloudflare Workers AI) | Gratis y sin cargar el modelo en nuestro server |
 | Plan B | EmbeddingGemma 300M (q8), dentro del back | Ya probado, pero pide ~4 GB y un hosting con tarjeta |
-| Base vectorial | LanceDB, embebida | Sin servidor aparte. Filtra por empresa y suma documentos sin duplicar |
+| Base vectorial | Postgres con `pgvector` | Es la base que ya teníamos. Filtra por empresa y busca por significado en una sola consulta |
 | Fragmentos | ~200 palabras, respetando párrafos | Entran en el modelo y alcanzan para una cita |
 
 Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio, fecha, link, texto y vector. El id evita cargar dos veces lo mismo. El control de citas compara contra el texto, no contra el vector.
@@ -127,7 +127,7 @@ Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio
 - La que falló (caída del petróleo) apunta a Exxon, que en ese dataset viene casi sin texto.
 
 ### Deploy
-Todo gratis: server en Render, embeddings por API en Cloudflare, actualización de documentos en GitHub Actions y base en Hugging Face. Detalle, pasos y riesgos en [`deploy.md`](deploy.md).
+Todo gratis: server en Render, embeddings por API en Cloudflare, actualización de documentos en GitHub Actions y base en el Postgres de Render. Detalle, pasos y riesgos en [`deploy.md`](deploy.md).
 
 ## 4. Límite legal: información, no asesoramiento
 **Regla:** damos información con fuentes. No damos asesoramiento financiero.

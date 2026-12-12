@@ -1,9 +1,8 @@
-// Contrato con la base vectorial. Para conectar LanceDB alcanza con reescribir
-// buscar, novedades y obtener con la misma firma, y poner DATOS_DE_PRUEBA en false.
-import { fragmentosPrueba } from './fragmentos-prueba.ts'
-import { instrumentos } from './instrumentos.ts'
+// Base vectorial: tabla `fragmentos` en Postgres con pgvector. La crea y la llena cargar.ts.
+import postgres from 'postgres'
+import { embeberConsultas, PUNTAJE_MINIMO } from './embeddings.ts'
 
-export const DATOS_DE_PRUEBA: boolean = true
+export const DATOS_DE_PRUEBA: boolean = false
 
 /** Fila de la tabla `fragmentos` (docs/base-vectorial.md), sin el vector */
 export type Fragmento = {
@@ -22,29 +21,39 @@ export type Fragmento = {
 
 export type Filtros = { tickers?: string[]; desde?: string; hasta?: string }
 
-// Al cargar la base real, las fichas se agregan igual: una fila por instrumento
-const tabla: Fragmento[] = [
-  ...fragmentosPrueba,
-  ...instrumentos.map(
-    (i): Fragmento => ({
-      id: `ficha-${i.ticker}`, tickers: [i.ticker], tipo: 'ficha', fuente: 'Ficha propia', seccion: 'ficha',
-      fecha: '', link: '', titulo: i.nombre, texto: i.ficha,
-    }),
-  ),
-]
+let conexion: postgres.Sql | undefined
+/** En Render usa la base del servicio. En local, VECTOR_DATABASE_URL, para no tocar las sesiones de producción */
+export function base(): postgres.Sql {
+  const url = process.env.VECTOR_DATABASE_URL || process.env.DATABASE_URL
+  if (!url) throw new Error('Falta VECTOR_DATABASE_URL: es la base con los documentos (docs/deploy.md)')
+  // Desde afuera, Render exige SSL
+  return (conexion ??= postgres(url, { max: 3, ssl: url.includes('.render.com') ? 'require' : undefined, onnotice: () => {} }))
+}
 
-const cumple = (f: Fragmento, { tickers, desde, hasta }: Filtros) =>
-  (!tickers || f.tickers.some((t) => tickers.includes(t))) &&
-  (!desde || f.fecha >= desde) &&
-  (!hasta || f.fecha <= hasta)
+const columnas = (sql: postgres.Sql) => sql`id, tickers, tipo, fuente, seccion, fecha, link, titulo, texto`
+const cumple = (sql: postgres.Sql, tipo: Fragmento['tipo'], { tickers, desde, hasta }: Filtros) => sql`
+  tipo = ${tipo}
+  ${tickers ? sql`and tickers && ${tickers}::text[]` : sql``}
+  ${desde ? sql`and fecha >= ${desde}` : sql``}
+  ${hasta ? sql`and fecha <= ${hasta}` : sql``}`
 
-const palabras = (s: string) => new Set(s.toLowerCase().match(/[a-z]{4,}/g) ?? [])
+// Fichas y documentos se buscan a la vez con las mismas consultas: se embeben una sola vez
+const recientes = new Map<string, Promise<string[]>>()
+function vectorizar(consultas: string[]): Promise<string[]> {
+  const clave = JSON.stringify(consultas)
+  let v = recientes.get(clave)
+  if (!v) {
+    v = embeberConsultas(consultas).then((vs) => vs.map((x) => JSON.stringify(x)))
+    v.catch(() => recientes.delete(clave))
+    recientes.set(clave, v)
+    if (recientes.size > 100) recientes.delete(recientes.keys().next().value!)
+  }
+  return v
+}
 
 /**
  * Búsqueda por significado en un tipo de fragmento, del más al menos parecido a alguna consulta.
- * - Filtrar por ticker ANTES de buscar por vectores.
- * - Como mucho `porTicker` de cada uno: si no, un solo balance ocupa todos los lugares.
- * - No devolver los que no llegan al puntaje mínimo (a calibrar con datos reales).
+ * Como mucho `porTicker` de cada uno: si no, un solo balance ocupa todos los lugares.
  */
 export async function buscar(
   tipo: 'documento' | 'ficha',
@@ -52,39 +61,33 @@ export async function buscar(
   filtros: Filtros = {},
   porTicker = 3,
 ): Promise<Fragmento[]> {
-  // Simulación: proporción de palabras de la consulta que aparecen en el texto
-  const puntaje = (f: Fragmento) => {
-    const texto = palabras(f.texto)
-    return Math.max(
-      ...consultas.map((c) => {
-        const q = [...palabras(c)]
-        return q.filter((p) => texto.has(p)).length / (q.length || 1)
-      }),
+  const sql = base()
+  const vectores = await vectorizar(consultas)
+  return sql<Fragmento[]>`
+    with consultas as materialized ( -- sin esto convierte el texto a vector en cada fila: 4,7 s en vez de 13 ms
+      select q::vector as v from unnest(${vectores}::text[]) q
+    ), puntuados as (
+      select id, tickers, (select max(1 - (f.vector <=> v)) from consultas) as puntaje
+      from fragmentos f
+      where vector is not null and ${cumple(sql, tipo, filtros)}
+    ), mejores as (
+      select id, puntaje, row_number() over (partition by tickers order by puntaje desc) as n
+      from puntuados where puntaje >= ${PUNTAJE_MINIMO[tipo]}
     )
-  }
-  const usados = new Map<string, number>()
-  return tabla
-    .filter((f) => f.tipo === tipo && cumple(f, filtros))
-    .map((f) => ({ f, p: puntaje(f) }))
-    .filter(({ p }) => p >= 0.3)
-    .sort((a, b) => b.p - a.p)
-    .map(({ f }) => f)
-    .filter((f) => {
-      const entra = f.tickers.some((t) => (usados.get(t) ?? 0) < porTicker)
-      if (entra) for (const t of f.tickers) usados.set(t, (usados.get(t) ?? 0) + 1)
-      return entra
-    })
+    select ${columnas(sql)} from mejores join fragmentos using (id)
+    where n <= ${porTicker} order by puntaje desc`
 }
 
-/** Lo más reciente primero, con un solo fragmento por link */
+/** Lo más reciente primero, con un solo fragmento por link: el primero del documento */
 export async function novedades(tipo: 'documento' | 'medio', filtros: Filtros = {}, limite = 8): Promise<Fragmento[]> {
-  const porLink = new Map<string, Fragmento>()
-  for (const f of tabla) {
-    if (f.tipo === tipo && cumple(f, filtros) && !porLink.has(f.link)) porLink.set(f.link, f)
-  }
-  return [...porLink.values()].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, limite)
+  const sql = base()
+  return sql<Fragmento[]>`
+    select ${columnas(sql)} from (
+      select distinct on (link) * from fragmentos where ${cumple(sql, tipo, filtros)} order by link, orden
+    ) f order by fecha desc, orden limit ${limite}`
 }
 
 export async function obtener(id: string): Promise<Fragmento | undefined> {
-  return tabla.find((f) => f.id === id)
+  const sql = base()
+  return (await sql<Fragmento[]>`select ${columnas(sql)} from fragmentos where id = ${id}`)[0]
 }

@@ -4,8 +4,11 @@ const MODELO = '@cf/google/embeddinggemma-2'
 const LOTE = 100
 export const DIMENSIONES = 768
 
-/** Puntaje mínimo (similitud coseno) para considerar que hay evidencia. A recalibrar con los datos reales. */
-export const PUNTAJE_MINIMO = 0.68
+/**
+ * Puntaje mínimo (similitud coseno) para considerar que hay evidencia. Medido con los datos reales:
+ * los temas ajenos llegan a 0,63 en documentos y 0,57 en fichas; los presentes pasan de 0,69 y 0,60.
+ */
+export const PUNTAJE_MINIMO = { documento: 0.68, ficha: 0.6 }
 
 type Respuesta = { result?: { data: { index: number; embedding: number[] }[] }; errors?: { message: string }[] }
 

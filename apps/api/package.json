@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "start": "tsx --env-file-if-exists=../../.env src/index.ts",
+    "cargar": "tsx --env-file-if-exists=../../.env src/cargar.ts",
     "check": "tsc",
     "test": "tsx --test src/*.test.ts"
   },
