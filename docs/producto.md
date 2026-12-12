@@ -21,12 +21,12 @@ Cruzarlos es parte del valor: "los medios dicen esto, la empresa informó esto o
 
 **Pitch:** "IOL le dio manos a tu IA. Nosotros le exigimos pruebas."
 
-**Qué no es:** un agente propio, un curso de finanzas, una recomendación de inversión ni una promesa de rendimiento. Decimos "empresas relacionadas con tu idea, con evidencia a favor y en contra", nunca "empresas recomendadas".
+**Qué no es:** un agente propio, un curso de finanzas, una recomendación de inversión ni una promesa de rendimiento. **No damos asesoramiento financiero, solo información con fuentes** (ver sección 4).
 
 ## 2. Recorrido del usuario
 1. **Explorar.** "¿Qué empresas están relacionadas con la IA?" Recibe un mapa según la relación de cada una: fabrica los chips, provee energía, la usa, la ve como amenaza.
 2. **Informarse.** "¿Qué pasó con YPF últimamente?" Recibe, de una empresa o un rubro, lo que dicen los medios y lo que informó la empresa, por separado y con fecha y link. También sirve para el contexto general (dólar, tasas).
-3. **Decidir.** Toca una empresa o escribe una idea ("la IA va a necesitar muchísima energía"). Ve a quién beneficia y a quién perjudica, con citas.
+3. **Decidir.** Toca una empresa o escribe una idea ("la IA va a necesitar muchísima energía"). Ve qué dice cada empresa, a favor y en contra de esa idea, con citas. La decisión es suya.
 4. **Invertir.** Elige empresas y monto, ve los costos y confirma en el enlace de IOL.
 5. **Seguir.** Queda guardado por qué compró, para revisarlo cuando aparece un documento nuevo.
 
@@ -62,7 +62,7 @@ IA del usuario ──► Nuestro MCP ──► MCP de IOL (cartera, precios, val
 | `ultimas_novedades` | Lo último de una empresa, un rubro o el mercado. Separa medios de documentos, con fecha y link | - |
 | `contrastar_noticia` | Busca si la empresa informó lo que dice una nota | - |
 | `buscar_por_idea` | Fragmentos a favor y en contra de una idea | `get_asset_quote` |
-| `agregar_a_canasta` | Recibe empresa, postura y cita. **Rechaza si la cita no existe o si viene de un medio** | - |
+| `agregar_a_canasta` | Recibe empresa, relación con la idea (a favor o en contra) y cita. **Rechaza si la cita no existe o si viene de un medio** | - |
 | `preparar_orden` | Costos y confirmación, solo para empresas con cita verificada | `validate_order` |
 | `apuestas_ocultas` | Cruza la cartera con los documentos | `get_portfolio` |
 
@@ -113,13 +113,36 @@ Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio
 | Memoria del proceso | ~1,6 GB | ~0,7 GB |
 
 ### Deploy
-- **Un solo contenedor** con API, MCP, actualizador y web. Necesita HTTPS público para conectarlo a Claude. No va en funciones serverless: el modelo tiene que quedar cargado y el actualizador corriendo.
-- **Memoria:** 4 GB con EmbeddingGemma (2 GB quedan justos). Con e5-small alcanzaría 1 o 2 GB.
+- **Requisito de la entrega:** tiene que quedar deployado y funcionando, en lo posible gratis.
+- **Un solo contenedor** con API, MCP, actualizador y web. Necesita HTTPS público para conectarlo a Claude. No va en funciones serverless comunes: el modelo tiene que quedar cargado en memoria.
+- **Memoria:** 4 GB con EmbeddingGemma (2 GB quedan justos). Con e5-small alcanzaría 1 o 2 GB. **Si lo gratis no da la memoria, se usa e5-small.** Hay que decidirlo antes de cargar los datos.
 - **La base se genera en una Mac y se sube con el deploy.** El servidor solo procesa preguntas y documentos nuevos. Si se reinicia sin disco persistente, vuelve a la base subida y el actualizador baja lo que falte.
+- **Opciones gratis (12/12/2026, a confirmar en cada sitio):**
+  - **Google Cloud Run, primera a probar.** Corre contenedores y tendría un cupo mensual gratis de 360.000 GB-segundos: unas 25 horas encendido con 4 GB o 50 con 2 GB. Pide tarjeta. Se apaga sin uso, así que la primera consulta tarda, y el actualizador tiene que correr al despertar o por un pedido programado.
+  - **Hugging Face Spaces:** 16 GB gratis, pero su documentación dice que un contenedor Docker requiere plan pago.
+  - **Render:** tiene plan gratis y se apaga a los 15 minutos. No confirmamos cuánta memoria da.
 - **No commitear la base ni los textos:** el repo es público.
 - **Acceso a IOL:** con una única sesión compartida, cualquiera con el link podría ver la cuenta de prueba. Las tools de evidencia pueden ser abiertas. Las que usan IOL y la vista de cartera van protegidas, o apagadas en el deploy y encendidas solo en la demo.
 
-## 4. Alcance de la hackathon
+## 4. Límite legal: información, no asesoramiento
+**Regla:** damos información con fuentes. No damos asesoramiento financiero.
+
+| Sí | No |
+|---|---|
+| "Esta empresa informó esto, en esta fecha" | "Te conviene comprar esta empresa" |
+| "Empresas relacionadas con tu idea" | "Empresas recomendadas" |
+| Evidencia a favor y en contra | Puntaje de inversión o "mejor opción" |
+| Costos que calcula IOL | Cuánto invertir o qué va a rendir |
+| "El 40% de tu cartera se relaciona con petróleo" | "Tendrías que diversificar" |
+
+**Cómo se aplica**
+- Empresas, montos y confirmación los elige siempre el usuario.
+- El orden de los resultados es por relación con la búsqueda o por fecha, y se dice.
+- Las descripciones de las tools le indican a la IA que no presente los resultados como recomendación. **No podemos garantizar lo que diga la IA del usuario**, pero sí lo que devolvemos nosotros.
+- Aviso visible en la web y en las respuestas del MCP: "Información con fines informativos. No constituye asesoramiento financiero ni recomendación de inversión."
+- El aviso ayuda, pero no reemplaza cumplir la regla. El encuadre legal lo tiene que validar IOL.
+
+## 5. Alcance de la hackathon
 
 | Prioridad | Qué entra |
 |---|---|
@@ -128,7 +151,7 @@ Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio
 | 3. Si sobra tiempo | Alerta cuando un documento nuevo afecta la razón de una compra |
 | Afuera | Cauciones, FCI, opciones, notas completas de medios y login para varios usuarios |
 
-## 5. Decisiones abiertas
+## 6. Decisiones abiertas
 
 ### Producto
 - [ ] Nombre:
@@ -142,7 +165,7 @@ Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio
 ### Datos y técnica
 - [ ] ¿Qué 50 empresas? Depende del tema de la demo.
 - [ ] ¿Con qué contacto nos identificamos ante la SEC? **Bloquea la descarga de balances** (error 403 sin él). Va en `.env`.
-- [ ] ¿Dónde deployamos? Tiene que aceptar contenedores siempre encendidos con 4 GB.
+- [ ] ¿Dónde deployamos? Sugerencia: probar Cloud Run primero. ¿Alguien del equipo tiene cuenta con tarjeta?
 - [ ] ¿Cómo protegemos las tools que usan IOL en el deploy? Lo correcto es que cada usuario entre con su cuenta; para la demo, una clave del equipo.
 - [ ] ¿Cada cuánto se actualiza? Sugerencia: 15 minutos, respetando el límite de pedidos de la SEC.
 - [ ] ¿Cuántos meses de avisos cargamos? Sugerencia: 6.
@@ -153,7 +176,7 @@ Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio
 - [ ] Identidad visual:
 - [ ] ¿Quién hace datos, MCP, web y pitch?
 
-## 6. Guion de la demo (3 min)
+## 7. Guion de la demo (3 min)
 1. "¿Qué empresas están relacionadas con la IA?" Aparece el mapa en la web.
 2. Ir a una que sorprenda (una energética o una amenazada, no Nvidia) y leer su cita.
 3. "¿Qué pasó con esta empresa últimamente?" Muestra lo que dicen los medios y lo que informó la empresa, con la hora de la última actualización.
@@ -166,7 +189,7 @@ Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio
 - [ ] ¿Cómo provocamos el rechazo sin que parezca armado? Sugerencia: contar abiertamente que es una prueba.
 - [ ] Frase de cierre:
 
-## 7. Qué probar primero
+## 8. Qué probar primero
 En este orden, antes de construir el resto:
 1. **Conexión con el MCP de IOL** desde nuestro back: login y lectura de la cartera de prueba. Tope: 45 minutos. Plan B: la API REST, que da cartera, precios y costos pero **pierde el enlace de confirmación**.
 2. **Calidad de las citas** con 5 empresas: que distinga lo central de una simple mención.
@@ -174,7 +197,7 @@ En este orden, antes de construir el resto:
 4. **Deploy vacío:** subir temprano un contenedor con el modelo cargado y conectarlo a Claude, antes de tener todo hecho.
 5. **Enlace de confirmación:** qué tool lo devuelve, si es uno por orden y qué pasa con el mercado cerrado.
 
-## 8. Lo que sabemos
+## 9. Lo que sabemos
 
 **Verificado**
 - El MCP de IOL documenta 34 tools y ninguna trae noticias, balances ni prospectos.
@@ -194,11 +217,12 @@ En este orden, antes de construir el resto:
 - Cuánto tardan las búsquedas en el servidor: solo medimos en una Mac.
 
 **Preguntas para un mentor**
+- [ ] ¿Nuestro límite entre información y asesoramiento les alcanza? ¿Qué aviso legal usan ellos?
 - [ ] ¿Los términos del MCP permiten un intermediario como el nuestro?
 - [ ] ¿Qué hace exactamente la IA propia de IOL? Un titular dice que "explica qué pasa en el mercado".
 - [ ] ¿Cómo conviene mostrar una orden con el mercado cerrado?
 
-## 9. Qué nos puede preguntar el jurado
+## 10. Qué nos puede preguntar el jurado
 
 | Pregunta | Respuesta de partida |
 |---|---|
@@ -209,15 +233,17 @@ En este orden, antes de construir el resto:
 | ¿Y si la noticia es falsa? | Una noticia nunca habilita una orden. Solo lo hace un documento de la empresa. |
 | ¿La cita prueba que es buena inversión? | No. Prueba que la empresa lo dijo. La decisión sigue siendo del usuario. |
 | ¿No está todo en el precio? | Probablemente. No prometemos ganarle al mercado, sino que sepas qué comprás y por qué. |
-| ¿Esto es asesoramiento? | Está pensado como búsqueda con fuentes. Hay que consultar el encuadre regulatorio con IOL. |
+| ¿Esto es asesoramiento financiero? | No es lo que buscamos dar: mostramos qué publicó cada empresa, con su fuente, y el usuario decide. No decimos qué comprar, cuánto ni qué va a rendir. El encuadre legal definitivo lo tiene que validar IOL. |
 | ¿Qué pasa con la seguridad? | No ejecutamos órdenes: el usuario confirma en IOL. Como producto, habría que resolver la custodia de accesos, o integrarlo en el MCP de IOL. |
 | ¿Qué gana IOL? | Más caminos de una idea a una orden, sin pagar un agente. |
 
-## 10. Riesgos
+## 11. Riesgos
 - **Todo depende del login con IOL.** Por eso se prueba primero.
 - **Citas flojas o demasiado obvias.** Sin buenas citas no hay producto.
 - **Noticias mal asociadas.** Atribuirle a una empresa una nota que no es suya resta credibilidad. Ante la duda, no se muestra.
 - **La IA responde distinto cada vez.** Ensayar con una sola y tener resultados guardados.
-- **Alcance.** Si falta tiempo se recorta por la tabla de la sección 4, nunca el control de citas.
+- **Que parezca asesoramiento.** Lo más delicado es armar una canasta y preparar órdenes a partir de una idea. Por eso elige el usuario y nunca sugerimos montos.
+- **Deploy.** El modelo puede no entrar en un plan gratis. Por eso se prueba temprano.
+- **Alcance.** Si falta tiempo se recorta por la tabla de la sección 5, nunca el control de citas.
 
-## 11. Notas
+## 12. Notas
