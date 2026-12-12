@@ -90,8 +90,8 @@ IA del usuario ──► Nuestro MCP ──► MCP de IOL (cartera, precios, val
 
 **Actualización automática**
 1. Cada cierto tiempo, el actualizador consulta las fuentes de cada emisor (SEC, CNV/BYMA) y los feeds de los medios.
-2. Si hay un documento o una nota que no tenemos, lo baja, lo corta en fragmentos y lo suma a la base. No se reprocesa lo anterior.
-3. Cada fragmento guarda empresa, tipo (documento o medio), fecha y link. Las respuestas muestran la fecha, y las novedades se ordenan por fecha además de por parecido.
+2. Si hay un documento o una nota que no tenemos, lo baja, lo corta en fragmentos y lo suma a la base. No se reprocesa lo anterior, y lo viejo se borra. Reglas en `base-vectorial.md`, sección 6.
+3. Cada fragmento guarda empresa, tipo (documento o medio), fecha y link. Las respuestas muestran la fecha, y las novedades se ordenan por fecha.
 4. La web muestra cuándo se actualizó por última vez.
 
 **Límites**
@@ -180,7 +180,7 @@ Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio
 - [ ] ¿Con qué contacto nos identificamos ante la SEC? **Bloquea la descarga de balances** (error 403 sin él). Va en `.env`.
 - [ ] ¿Dónde deployamos? Sugerencia: probar Cloud Run primero. ¿Alguien del equipo tiene cuenta con tarjeta?
 - [ ] ¿Cómo protegemos las tools que usan IOL en el deploy? Lo correcto es que cada usuario entre con su cuenta; para la demo, una clave del equipo.
-- [ ] ¿Cada cuánto se actualiza? Sugerencia: 15 minutos, respetando el límite de pedidos de la SEC.
+- [x] ¿Cada cuánto se actualiza? Noticias cada 15 minutos y SEC cada hora, respetando su límite de pedidos.
 - [ ] ¿Cuántos meses de avisos cargamos? Sugerencia: 6.
 - [ ] ¿Qué medios? Sugerencia: Ámbito, La Nación y CNBC. Si sobra tiempo, Infobae, Clarín y la Reserva Federal.
 
