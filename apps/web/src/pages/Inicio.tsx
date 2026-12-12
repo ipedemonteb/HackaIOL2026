@@ -1,15 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { FileText, Newspaper, Search, SearchX } from 'lucide-react'
+import { GraficoPrecio, GraficoVariaciones } from '@/components/graficos'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import {
   Chip,
-  CotizacionTabla,
-  EncabezadoSeccion,
   EstadoVacio,
   ErrorVisible,
   FragmentoItem,
@@ -35,10 +32,10 @@ const EJEMPLOS = [
   'Gasto en publicidad',
 ]
 
-const PASOS = [
-  'Tu IA propone un activo y una cita del emisor.',
-  'Buscamos esa cita, palabra por palabra, en el documento oficial.',
-  'Si no está, no entra a la canasta y no se prepara la orden.',
+// Panel líder de BCBA para el gráfico del día (datos de IOL, sin orden de preferencia).
+const PANEL = [
+  'GGAL', 'YPFD', 'PAMP', 'BMA', 'TXAR', 'ALUA', 'CEPU', 'TGSU2', 'LOMA', 'BBAR',
+  'SUPV', 'CRES', 'EDN', 'TECO2', 'COME', 'VALO', 'BYMA', 'METR', 'TRAN', 'IRSA',
 ]
 
 export default function Inicio() {
@@ -59,12 +56,11 @@ export default function Inicio() {
   const [medios, setMedios] = useState<Fragmento[] | null>(null)
   const [errorNovedades, setErrorNovedades] = useState<string | null>(null)
 
-  // Cotizar
-  const [simbolos, setSimbolos] = useState('')
-  const [mercado, setMercado] = useState('BCBA')
-  const [cotizando, setCotizando] = useState(false)
-  const [errorCotiza, setErrorCotiza] = useState<string | null>(null)
-  const [cotizaciones, setCotizaciones] = useState<Cotizacion[] | null>(null)
+  // Panel del día y histórico
+  const [panel, setPanel] = useState<Cotizacion[] | null>(null)
+  const [errorPanel, setErrorPanel] = useState<string | null>(null)
+  const [elegido, setElegido] = useState('GGAL')
+  const [otro, setOtro] = useState('')
 
   useEffect(() => {
     let vigente = true
@@ -90,6 +86,13 @@ export default function Inicio() {
       })
       .catch((e: unknown) => {
         if (vigente) setErrorNovedades(e instanceof Error ? e.message : 'No se pudieron cargar las novedades.')
+      })
+    api<{ cotizaciones: Cotizacion[] }>(`/api/cotizaciones?simbolos=${PANEL.join(',')}`)
+      .then((r) => {
+        if (vigente) setPanel(r.cotizaciones ?? [])
+      })
+      .catch((e: unknown) => {
+        if (vigente) setErrorPanel(e instanceof Error ? e.message : 'No se pudieron traer las cotizaciones.')
       })
     return () => {
       vigente = false
@@ -118,44 +121,21 @@ export default function Inicio() {
     void buscarTexto(idea)
   }
 
-  const cotizar = async (e: FormEvent) => {
+  const verOtro = (e: FormEvent) => {
     e.preventDefault()
-    const lista = simbolos
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-    if (lista.length === 0) {
-      setErrorCotiza('Escribí al menos un símbolo.')
-      setCotizaciones(null)
-      return
-    }
-    setCotizando(true)
-    setErrorCotiza(null)
-    try {
-      const qs = new URLSearchParams({ simbolos: lista.join(','), mercado })
-      const r = await api<{ cotizaciones: Cotizacion[] }>(`/api/cotizaciones?${qs.toString()}`)
-      setCotizaciones(r.cotizaciones ?? [])
-    } catch (err) {
-      setCotizaciones(null)
-      setErrorCotiza(err instanceof Error ? err.message : 'No se pudieron traer las cotizaciones.')
-    } finally {
-      setCotizando(false)
-    }
+    const s = otro.trim().toUpperCase()
+    if (s) setElegido(s)
   }
 
   return (
     <Pagina className="gap-16">
       {/* Buscador por idea */}
-      <section className="grid gap-10 pt-2 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-14 lg:pt-6">
-        <div className="space-y-6">
-          <div className="space-y-4">
+      <section className="pt-2 lg:pt-6">
+        <div className="max-w-3xl space-y-6">
+          <div>
             <h1 className="max-w-[20ch] text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
-              Escribí una idea y mirá qué dicen los documentos de cada empresa.
+              Buscá por idea en los documentos de cada emisor
             </h1>
-            <p className="max-w-[60ch] text-base leading-relaxed text-muted-foreground">
-              Buscamos en balances, avisos y prospectos de lo que opera IOL: acciones, CEDEARs, bonos, ONs y fondos.
-              Las noticias de medios van aparte, como contexto.
-            </p>
           </div>
 
           <form onSubmit={buscar} className="flex flex-col gap-2 sm:flex-row">
@@ -196,24 +176,6 @@ export default function Inicio() {
           </div>
         </div>
 
-        <aside className="self-start rounded-lg border bg-card p-5" aria-labelledby="titulo-regla">
-          <h2 id="titulo-regla" className="text-sm font-semibold">
-            La regla: sin prueba no hay orden
-          </h2>
-          <ol className="mt-4 space-y-4">
-            {PASOS.map((paso, i) => (
-              <li key={paso} className="flex gap-3 text-sm leading-snug">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full border-2 border-sello text-xs font-semibold text-sello tabular-nums">
-                  {i + 1}
-                </span>
-                <span className="pt-0.5">{paso}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-5 border-t pt-4 text-xs leading-relaxed text-muted-foreground">
-            Las notas de medios y nuestros resúmenes nunca cuentan como prueba.
-          </p>
-        </aside>
       </section>
 
       {/* Resultados */}
@@ -233,13 +195,10 @@ export default function Inicio() {
                 <h2 className="text-lg font-semibold tracking-tight">
                   {resultados.length === 0 ? 'Sin resultados' : `Relacionado con “${consulta}”`}
                 </h2>
-                <p className="text-xs text-muted-foreground">
-                  Ordenado por parecido con tu búsqueda, no es un ranking
-                </p>
               </div>
               {resultados.length === 0 ? (
                 <EstadoVacio icono={<SearchX />} titulo="No encontramos documentos sobre eso">
-                  Probá con otras palabras o con un rubro, por ejemplo “energía” o “petróleo”.
+                  Probá con otras palabras.
                 </EstadoVacio>
               ) : (
                 <div className="space-y-4">
@@ -292,12 +251,46 @@ export default function Inicio() {
         </section>
       )}
 
+      {/* Mercado */}
+      <section className="space-y-5">
+        <h2 className="text-xl font-semibold tracking-tight">Mercado hoy</h2>
+        <ErrorVisible mensaje={errorPanel} />
+        <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+          <div className="rounded-lg border bg-card p-4">
+            <h3 className="mb-3 text-sm font-semibold">Variación del día, panel BCBA</h3>
+            {panel === null ? (
+              !errorPanel && <Skeleton className="h-[28rem] w-full" />
+            ) : (
+              <GraficoVariaciones cotizaciones={panel} elegido={elegido} onElegir={setElegido} />
+            )}
+          </div>
+          <div className="rounded-lg border bg-card p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-sm font-semibold">
+                {elegido}{' '}
+                <span className="font-normal text-muted-foreground">precio de cierre</span>
+              </h3>
+              <form onSubmit={verOtro} className="flex gap-2">
+                <Input
+                  value={otro}
+                  onChange={(e) => setOtro(e.target.value)}
+                  placeholder="Otro símbolo"
+                  className="h-8 w-32"
+                  aria-label="Otro símbolo"
+                />
+                <Button type="submit" size="sm" variant="outline" disabled={!otro.trim()}>
+                  Ver
+                </Button>
+              </form>
+            </div>
+            <GraficoPrecio simbolo={elegido} alto="h-[22rem]" />
+          </div>
+        </div>
+      </section>
+
       {/* Temas */}
       <section className="space-y-5">
-        <EncabezadoSeccion
-          titulo="Temas"
-          texto="Lo que opera IOL agrupado por rubro. Tocá un activo para ver sus documentos y su precio."
-        />
+        <h2 className="text-xl font-semibold tracking-tight">Temas</h2>
         <ErrorVisible mensaje={errorTemas} />
         {instrumentos === null && !errorTemas && (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -347,16 +340,15 @@ export default function Inicio() {
 
       {/* Novedades */}
       <section className="space-y-5">
-        <EncabezadoSeccion titulo="Novedades" texto="Lo más reciente primero. Documentos y medios, siempre por separado." />
+        <h2 className="text-xl font-semibold tracking-tight">Novedades</h2>
         <ErrorVisible mensaje={errorNovedades} />
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="rounded-lg border bg-card">
-            <div className="space-y-1 border-b px-5 py-3.5">
+            <div className="border-b px-5 py-3.5">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
                 <FileText className="size-4 text-sello" aria-hidden />
                 Documentos oficiales
               </h3>
-              <p className="text-xs text-muted-foreground">Lo que informó cada emisor. Esto es lo que cuenta como prueba.</p>
             </div>
             <div className="px-5 py-4">
               {docsOficiales === null ? (
@@ -374,13 +366,12 @@ export default function Inicio() {
           </div>
 
           <div className="rounded-lg border border-dashed bg-card/50">
-            <div className="space-y-1.5 border-b border-dashed px-5 py-3.5">
+            <div className="border-b border-dashed px-5 py-3.5">
               <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                 <Newspaper className="size-4 text-muted-foreground" aria-hidden />
                 Medios
                 <MarcaContexto />
               </h3>
-              <p className="text-xs text-muted-foreground">Qué se está diciendo. Sirve para orientarse, nunca habilita una orden.</p>
             </div>
             <div className="px-5 py-4">
               {medios === null ? (
@@ -399,46 +390,6 @@ export default function Inicio() {
         </div>
       </section>
 
-      {/* Cotizar */}
-      <section className="space-y-5">
-        <EncabezadoSeccion titulo="Cotizar" texto="Precio y puntas de uno o varios activos, en vivo desde IOL." />
-        <form onSubmit={cotizar} className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4">
-          <div className="flex min-w-56 flex-1 flex-col gap-1.5">
-            <Label htmlFor="cotiza-simbolos">Símbolos (separados por coma)</Label>
-            <Input
-              id="cotiza-simbolos"
-              value={simbolos}
-              onChange={(e) => setSimbolos(e.target.value)}
-              placeholder="GGAL, YPFD"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label>Mercado</Label>
-            <Select value={mercado} onValueChange={(v) => v && setMercado(String(v))}>
-              <SelectTrigger className="min-w-28">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="BCBA">BCBA</SelectItem>
-                <SelectItem value="NYSE">NYSE</SelectItem>
-                <SelectItem value="NASDAQ">NASDAQ</SelectItem>
-                <SelectItem value="AMEX">AMEX</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <Button type="submit" disabled={cotizando || !simbolos.trim()}>
-            {cotizando ? <Spinner /> : null}
-            Cotizar
-          </Button>
-        </form>
-        <ErrorVisible mensaje={errorCotiza} />
-        {cotizando && (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Spinner /> Buscando cotizaciones…
-          </p>
-        )}
-        {cotizaciones !== null && !cotizando && <CotizacionTabla cotizaciones={cotizaciones} />}
-      </section>
     </Pagina>
   )
 }

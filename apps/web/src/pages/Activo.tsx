@@ -3,6 +3,7 @@ import { FileText, Newspaper, RefreshCw, SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { GraficoPrecio } from '@/components/graficos'
 import { Chip, EstadoVacio, ErrorVisible, FragmentoItem, MarcaContexto, Pagina, Variacion, Volver } from '@/components/piezas'
 import {
   api,
@@ -113,23 +114,26 @@ export default function Activo({ ticker }: { ticker: string }) {
           {instrumento.ficha && (
             <div className="rounded-lg bg-secondary/70 px-5 py-4">
               <p className="max-w-[70ch] text-sm leading-relaxed">{instrumento.ficha}</p>
-              <p className="mt-2 text-xs text-muted-foreground">Resumen escrito por nosotros, no es prueba</p>
+              <p className="mt-2 text-xs text-muted-foreground">Resumen propio, no es prueba</p>
             </div>
           )}
 
+          {instrumento.simbolo && instrumento.clase !== 'fondo' && (
+            <section className="space-y-4">
+              <h2 className="text-lg font-semibold tracking-tight">Precio</h2>
+              <div className="rounded-lg border bg-card p-4">
+                <GraficoPrecio simbolo={instrumento.simbolo} mercado={instrumento.mercado ?? 'BCBA'} />
+              </div>
+            </section>
+          )}
+
           <section className="space-y-4">
-            <div className="space-y-1">
-              <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-                <FileText className="size-4.5 text-sello" aria-hidden />
-                Documentos oficiales
-              </h2>
-              <p className="text-sm text-muted-foreground">Lo que informó el emisor. Lo único que cuenta como prueba.</p>
-            </div>
+            <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+              <FileText className="size-4.5 text-sello" aria-hidden />
+              Documentos oficiales
+            </h2>
             {documentos.length === 0 ? (
-              <EstadoVacio titulo="Sin documentos oficiales cargados">
-                Se puede consultar, pero no se puede preparar una orden desde nuestro MCP hasta que haya documentos del
-                emisor en la base.
-              </EstadoVacio>
+              <EstadoVacio titulo="Sin documentos oficiales cargados" />
             ) : (
               <div className="rounded-lg border bg-card px-5 py-4">
                 <ul>
@@ -142,14 +146,11 @@ export default function Activo({ ticker }: { ticker: string }) {
           </section>
 
           <section className="space-y-4">
-            <div className="space-y-1.5">
-              <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight">
-                <Newspaper className="size-4.5 text-muted-foreground" aria-hidden />
-                Medios
-                <MarcaContexto />
-              </h2>
-              <p className="text-sm text-muted-foreground">Notas de medios sobre este activo.</p>
-            </div>
+            <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight">
+              <Newspaper className="size-4.5 text-muted-foreground" aria-hidden />
+              Medios
+              <MarcaContexto />
+            </h2>
             {medios.length === 0 ? (
               <p className="rounded-lg border border-dashed px-5 py-4 text-sm text-muted-foreground">
                 Sin novedades de medios.
@@ -199,6 +200,9 @@ function PanelCotizacion({ cotizacion: c }: { cotizacion: Cotizacion }) {
         <p className="text-destructive">{c.error}</p>
       </div>
     )
+  }
+  if (c.precio === null) {
+    return <p className="text-sm text-muted-foreground">IOL no tiene precio de {c.simbolo} hoy.</p>
   }
   const filas: [string, string][] = [
     ['Punta compradora', fmtNumero(c.mejor_compra)],

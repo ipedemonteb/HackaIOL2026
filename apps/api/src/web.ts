@@ -6,7 +6,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { Ajena, canastaDe, canastasDe, Rechazo, type Canasta } from './canasta.ts'
 import { buscar, DATOS_DE_PRUEBA, novedades, type Fragmento } from './evidencia.ts'
 import { buscarInstrumento, vigentes, type Instrumento } from './instrumentos.ts'
-import { IolLoginRequired, iolStatus, SesionIol } from './iol-mcp.ts'
+import { IolLoginRequired, iolMcp, iolStatus, SesionIol } from './iol-mcp.ts'
 import { PUBLIC_URL, WEB_URL } from './config.ts'
 import { combinar } from './mcp.ts'
 import { cotizar } from './mercado.ts'
@@ -110,6 +110,32 @@ web.get('/cotizaciones', async (c) => {
   const pedido = c.req.query('mercado') ?? 'BCBA'
   const mercado: Mercado = (MERCADOS as readonly string[]).includes(pedido) ? (pedido as Mercado) : 'BCBA'
   return c.json({ cotizaciones: await Promise.all(simbolos.map((s) => cotizarConCache(s, mercado))) })
+})
+
+// Precio histórico diario (cierre y volumen) de cualquier símbolo, con caché de 5 minutos.
+type Barra = { date: string; close: number; volume: number }
+const historicos = new Map<string, { hasta: number; valor: Promise<{ fecha: string; cierre: number; volumen: number }[]> }>()
+const isoDia = (d: Date) => d.toISOString().slice(0, 10)
+
+web.get('/historico', async (c) => {
+  const simbolo = c.req.query('simbolo')?.trim().toUpperCase()
+  if (!simbolo) return c.json({ error: 'Falta el símbolo.' }, 400)
+  const pedido = c.req.query('mercado') ?? 'BCBA'
+  const mercado: Mercado = (MERCADOS as readonly string[]).includes(pedido) ? (pedido as Mercado) : 'BCBA'
+  const dias = [30, 90, 365].includes(Number(c.req.query('dias'))) ? Number(c.req.query('dias')) : 90
+  const clave = `${simbolo}|${mercado}|${dias}`
+  let hit = historicos.get(clave)
+  if (!hit || hit.hasta < Date.now()) {
+    const hasta = new Date()
+    const desde = new Date(hasta.getTime() - dias * 86_400_000)
+    const valor = iolMcp<{ bars?: Barra[] }>('get_price_history', {
+      symbol: simbolo, market: mercado, from_date: isoDia(desde), to_date: isoDia(hasta),
+    }).then((r) => (r.bars ?? []).map((b) => ({ fecha: b.date, cierre: b.close, volumen: b.volume })))
+    valor.catch(() => historicos.delete(clave))
+    hit = { hasta: Date.now() + 300_000, valor }
+    historicos.set(clave, hit)
+  }
+  return c.json({ simbolo, mercado, barras: await hit.valor })
 })
 
 // ---- Login con la cuenta de IOL de cada usuario ----

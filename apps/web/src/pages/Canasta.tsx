@@ -230,15 +230,9 @@ export default function Canasta({ id }: { id: string }) {
 
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section className="space-y-8" aria-labelledby="titulo-pruebas">
-          <div className="space-y-1">
-            <h2 id="titulo-pruebas" className="text-lg font-semibold tracking-tight">
-              Pruebas
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Solo entran citas que existen en un documento oficial del emisor. Lo que no se pudo verificar queda en la
-              bitácora.
-            </p>
-          </div>
+          <h2 id="titulo-pruebas" className="text-lg font-semibold tracking-tight">
+            Pruebas
+          </h2>
 
           {grupos.length === 0 ? (
             <EstadoVacio icono={<Quote />} titulo="Todavía no hay pruebas en esta canasta">

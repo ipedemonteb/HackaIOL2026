@@ -1,15 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, ExternalLink, FileText, Info, Lock, LogIn, LogOut, Newspaper, Stamp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { api, entrarConIol, fmtFecha, fmtFechaHora, fmtNumero, fmtPct, recortar, type Cotizacion, type Fragmento } from '@/lib/api'
+import { api, entrarConIol, fmtFecha, fmtPct, recortar, type Fragmento } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Link, navegar, useRuta } from '@/lib/router'
 
@@ -32,7 +24,7 @@ export function Marca() {
         <Stamp className="size-4" strokeWidth={2.25} />
       </span>
       <span className="text-[15px] leading-none font-semibold tracking-tight">
-        Sin prueba no hay orden
+        Raglaton
       </span>
     </Link>
   )
@@ -132,7 +124,7 @@ export function Footer() {
         <p className="max-w-prose">
           Información con fines informativos. No constituye asesoramiento financiero ni recomendación de inversión.
         </p>
-        <p>Precios y operaciones: IOL. Pruebas: documentos de cada emisor.</p>
+        <p>Datos de mercado: IOL</p>
       </div>
     </footer>
   )
@@ -196,15 +188,6 @@ export function MarcaContexto({ className }: { className?: string }) {
       <Newspaper className="size-3" aria-hidden />
       Contexto de medios, no es prueba
     </span>
-  )
-}
-
-export function EncabezadoSeccion({ titulo, texto }: { titulo: string; texto: string }) {
-  return (
-    <div className="space-y-1">
-      <h2 className="text-xl font-semibold tracking-tight">{titulo}</h2>
-      <p className="max-w-[70ch] text-sm text-muted-foreground">{texto}</p>
-    </div>
   )
 }
 
@@ -330,56 +313,3 @@ export function Variacion({ valor }: { valor: number | null }) {
   )
 }
 
-export function CotizacionTabla({ cotizaciones }: { cotizaciones: Cotizacion[] }) {
-  if (cotizaciones.length === 0) {
-    return <p className="text-sm text-muted-foreground">Sin cotizaciones para mostrar.</p>
-  }
-  return (
-    <div className="overflow-hidden rounded-lg border bg-card">
-      <Table className="tabular-nums">
-        <TableHeader className="bg-secondary/60">
-          <TableRow>
-            <TableHead>Símbolo</TableHead>
-            <TableHead>Mercado</TableHead>
-            <TableHead className="text-right">Precio</TableHead>
-            <TableHead>Moneda</TableHead>
-            <TableHead className="text-right">Variación del día</TableHead>
-            <TableHead className="text-right">Máx.</TableHead>
-            <TableHead className="text-right">Mín.</TableHead>
-            <TableHead className="text-right">Punta compradora</TableHead>
-            <TableHead className="text-right">Punta vendedora</TableHead>
-            <TableHead>Hora</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {cotizaciones.map((c, i) =>
-            'error' in c ? (
-              <TableRow key={`${c.simbolo}-${c.mercado}-${i}`}>
-                <TableCell className="font-medium">{c.simbolo}</TableCell>
-                <TableCell>{c.mercado}</TableCell>
-                <TableCell colSpan={8} className="text-destructive">
-                  {c.error}
-                </TableCell>
-              </TableRow>
-            ) : (
-              <TableRow key={`${c.simbolo}-${c.mercado}-${i}`}>
-                <TableCell className="font-medium">{c.simbolo}</TableCell>
-                <TableCell className="text-muted-foreground">{c.mercado}</TableCell>
-                <TableCell className="text-right font-medium">{fmtNumero(c.precio)}</TableCell>
-                <TableCell className="text-muted-foreground">{c.moneda ?? '—'}</TableCell>
-                <TableCell className="text-right">
-                  <Variacion valor={c.variacion_dia_pct} />
-                </TableCell>
-                <TableCell className="text-right">{fmtNumero(c.maximo)}</TableCell>
-                <TableCell className="text-right">{fmtNumero(c.minimo)}</TableCell>
-                <TableCell className="text-right">{fmtNumero(c.mejor_compra)}</TableCell>
-                <TableCell className="text-right">{fmtNumero(c.mejor_venta)}</TableCell>
-                <TableCell className="text-muted-foreground">{fmtFechaHora(c.hora)}</TableCell>
-              </TableRow>
-            ),
-          )}
-        </TableBody>
-      </Table>
-    </div>
-  )
-}

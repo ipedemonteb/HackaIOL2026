@@ -40,12 +40,7 @@ export default function MisCanastas() {
 
   return (
     <Pagina className="max-w-4xl gap-6">
-      <div className="space-y-1">
-        <h1 className="text-3xl font-semibold tracking-tight">Mis canastas</h1>
-        <p className="text-sm text-muted-foreground">
-          Cada canasta junta las citas que tu IA verificó para una idea. Se arman desde la conversación con tu IA.
-        </p>
-      </div>
+      <h1 className="text-3xl font-semibold tracking-tight">Mis canastas</h1>
 
       {cargando && (
         <div className="space-y-2">
