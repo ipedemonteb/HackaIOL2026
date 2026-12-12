@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeft, ExternalLink, FileText, Info, Lock, LogIn, LogOut, Newspaper, Stamp } from 'lucide-react'
+import { ArrowLeft, ExternalLink, FileText, Info, Lock, LogIn, LogOut, Newspaper } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { api, entrarConIol, fmtFecha, fmtPct, recortar, type Fragmento } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -20,9 +20,22 @@ function navActiva(ruta: string, to: string) {
 export function Marca() {
   return (
     <Link to="/" className="group flex items-center gap-2.5 whitespace-nowrap">
-      <span className="grid size-8 place-items-center rounded-md border-2 border-sello text-sello" aria-hidden>
-        <Stamp className="size-4" strokeWidth={2.25} />
-      </span>
+      {/* Mismo dibujo que public/favicon.svg */}
+      <svg
+        viewBox="0 0 32 32"
+        className="size-7 stroke-sello"
+        fill="none"
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <rect x="1.5" y="1.5" width="29" height="29" rx="6" className="fill-card" />
+        <g transform="translate(16 16) scale(0.85) translate(-16 -16)">
+          <path d="M20.6 11.3c-.5-2.2-2.4-3.5-4.7-3.5-2.7 0-4.7 1.5-4.7 3.8 0 5.2 9.8 3.4 9.8 9 0 2.3-2.1 3.9-5 3.9-2.7 0-4.7-1.3-5.1-3.7" />
+          <path d="M16 4.6v3.2M16 24.2v3.2" />
+        </g>
+      </svg>
       <span className="text-[15px] leading-none font-semibold tracking-tight">
         Raglaton
       </span>
