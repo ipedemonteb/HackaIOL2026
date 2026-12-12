@@ -1,0 +1,106 @@
+# Base vectorial: diseño y qué necesitamos del dataset
+
+> Para quien arma el dataset: alcanza con las secciones 1 a 3. El resto explica qué hacemos después con los datos.
+
+**Para qué sirve.** El usuario escribe una idea ("la IA va a necesitar muchísima energía") y la base devuelve los párrafos de documentos de empresas que hablan de eso. Esos párrafos se muestran como cita, y sin una cita real de un documento de la empresa no se prepara la orden. Por eso importan el **texto literal, la fecha y el link** de cada fuente.
+
+## 1. Qué buscar
+
+| Fuente | Tipo | Qué sirve | Qué no |
+|---|---|---|---|
+| Balance anual (10-K, o 20-F para las argentinas) | `documento` | Negocio, riesgos y comentario de resultados de la gerencia | Tablas, notas contables, firmas, texto legal |
+| Avisos (8-K, 6-K) | `documento` | Cuerpo y comunicado de prensa anexo | Carátula y formularios |
+| Noticias de medios | `medio` | Título y resumen corto | La nota completa: no la guardamos, aunque esté disponible |
+
+- **Empresas:** unas 50, CEDEARs y argentinas que cotizan en EE.UU. **Empezar con 5** y probar todo el recorrido antes de sumar el resto.
+- **Período:** el último balance anual de cada empresa y, como sugerencia, 6 meses de avisos.
+- **Idioma:** el original, sin traducir. El modelo busca en español sobre textos en inglés.
+- **Formato:** HTML o texto antes que PDF, porque separar secciones de un PDF es mucho más difícil.
+
+**Dónde están las secciones útiles**
+
+| Nuestra sección | 10-K | 20-F |
+|---|---|---|
+| `negocio` | Item 1 | Item 4 |
+| `riesgos` | Item 1A | Item 3.D |
+| `resultados` | Item 7 | Item 5 |
+
+## 2. Cómo entregarlo
+Un archivo JSONL: un documento por línea, con esta forma (acá en varias líneas para que se lea; el contenido es inventado):
+
+```json
+{
+  "tickers": ["VST"],
+  "tipo": "documento",
+  "fuente": "10-K",
+  "fecha": "2026-02-27",
+  "link": "https://www.sec.gov/Archives/...",
+  "titulo": "Vistra 10-K 2025",
+  "secciones": [
+    { "nombre": "negocio", "texto": "Primer párrafo...\n\nSegundo párrafo..." },
+    { "nombre": "riesgos", "texto": "..." }
+  ]
+}
+```
+
+| Campo | Regla |
+|---|---|
+| `tickers` | Lista, con el ticker de EE.UU. Una noticia puede nombrar varias empresas. Vacía si es del mercado en general |
+| `tipo` | `documento` (lo publicó la empresa) o `medio` |
+| `fuente` | `10-K`, `20-F`, `8-K`, `6-K` o el nombre del medio |
+| `fecha` | De publicación, `AAAA-MM-DD`. No la de descarga ni la del cierre del ejercicio |
+| `link` | Al documento original, no a un buscador. Es único: con él evitamos duplicados |
+| `secciones[].nombre` | `negocio`, `riesgos`, `resultados`, `aviso` o `noticia` |
+| `secciones[].texto` | Literal, con los párrafos separados por una línea en blanco |
+
+**Si separar las secciones lleva mucho tiempo**, pasar el HTML original con `tickers`, `tipo`, `fuente`, `fecha` y `link`. Lo separamos nosotros.
+
+## 3. Errores que rompen el producto
+- **Resumir, traducir o corregir el texto de un documento.** La cita deja de ser literal y la verificación pierde sentido.
+- **Perder los saltos de párrafo.** Es por donde cortamos.
+- **Documentos sin fecha o sin link.** No se pueden mostrar como prueba.
+- **Asignar una noticia a la empresa equivocada.** Ante la duda, no asignarla.
+- **Subir los datos al repo.** Es público. Pasarlos por otro lado.
+
+La SEC exige identificarse con un contacto para descargar documentos. Sin eso responde 403. El contacto va en `.env`, nunca en el código.
+
+## 4. Del dataset a la base
+
+```
+dataset → normalizar → elegir secciones → cortar → embeber → guardar
+```
+
+1. **Normalizar.** Un lector por fuente lleva todo al formato de la sección 2.
+2. **Elegir secciones.** Se descarta lo que figura en "Qué no".
+3. **Cortar.** Se juntan párrafos enteros hasta unas 200 palabras, sin mezclar secciones ni solapar. Un párrafo más largo se corta al final de una oración. Se descartan fragmentos de menos de 30 palabras, salvo las noticias, que van siempre en uno solo.
+4. **Embeber.** Al modelo (EmbeddingGemma 300M) le pasamos el fragmento con un encabezado que le da contexto. Lo que guardamos para citar es solo el texto literal:
+   ```
+   Se embebe:  title: Vistra | 10-K 2025 | negocio | text: Data centers are increasing...
+   Se guarda:  Data centers are increasing...
+   ```
+5. **Guardar.** Una fila por fragmento en LanceDB. Volver a correr la carga no duplica.
+
+**Los números no se embeben.** Para el modelo, "ingresos 4.200" e "ingresos 1.300" son casi lo mismo. Si más adelante queremos mostrarlos, van a una tabla común (`ticker, período, métrica, valor`). Por ahora quedan afuera.
+
+### Tabla `fragmentos`
+
+| Campo | Para qué |
+|---|---|
+| `id` | Hash de link + sección + posición. Evita duplicados e identifica la cita |
+| `tickers`, `tipo`, `fuente`, `seccion`, `fecha` | Filtrar y ordenar |
+| `link` | Respaldar |
+| `texto` | Mostrar y verificar la cita |
+| `vector` | Buscar por significado (768 números) |
+
+## 5. Cómo se busca
+
+| Pregunta | Búsqueda |
+|---|---|
+| "La IA va a necesitar mucha energía" | Por significado, agrupando por empresa con sus 3 mejores fragmentos |
+| "¿Qué pasó con YPF?" | Filtro por ticker, ordenado por fecha. Sin vectores |
+| "¿YPF confirmó esta nota?" | Por significado, solo entre documentos de YPF de esas fechas |
+| ¿La cita existe? | Comparación de texto contra el fragmento. Sin vectores |
+
+- La IA del usuario convierte su idea en 2 a 4 búsquedas concretas en inglés. Las preguntas se embeben con el mismo modelo y el formato `task: search result | query: ...`.
+- **La búsqueda encuentra el tema, no la postura.** "La IA nos beneficia" y "la IA nos amenaza" quedan cerca. Si está a favor o en contra lo interpreta la IA del usuario.
+- Siempre hay un resultado "más parecido", aunque sea malo. Hace falta un puntaje mínimo, a calibrar con datos reales, para poder responder "no encontramos evidencia".
