@@ -33,7 +33,6 @@ export function Marca() {
 export function Header() {
   const ruta = useRuta()
   const [logueado, setLogueado] = useState<boolean | null>(null)
-  const [datosDePrueba, setDatosDePrueba] = useState(false)
   const [saliendo, setSaliendo] = useState(false)
 
   useEffect(() => {
@@ -45,11 +44,6 @@ export function Header() {
       .catch(() => {
         if (vigente) setLogueado(false)
       })
-    api<{ datos_de_prueba: boolean; iol_equipo: boolean }>('/api/estado')
-      .then((r) => {
-        if (vigente) setDatosDePrueba(r.datos_de_prueba)
-      })
-      .catch(() => {})
     return () => {
       vigente = false
     }
@@ -72,12 +66,6 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur supports-backdrop-filter:bg-background/75">
-      {datosDePrueba && (
-        <div className="border-b border-aviso/20 bg-aviso-suave px-4 py-1.5 text-center text-xs font-medium text-aviso">
-          <Info className="me-1.5 inline size-3.5 -translate-y-px" aria-hidden />
-          Datos de prueba: empresas y documentos ficticios
-        </div>
-      )}
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
         <Marca />
         <nav className="order-3 -mx-1 flex w-full items-center gap-1 overflow-x-auto text-sm sm:order-none sm:w-auto">
