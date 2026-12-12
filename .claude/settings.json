@@ -1,0 +1,22 @@
+{
+  "enabledMcpjsonServers": ["iol"],
+  "permissions": {
+    "allow": [
+      "Bash(pnpm dev)",
+      "Bash(pnpm check)",
+      "Bash(pnpm build)",
+      "Bash(pnpm install)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "mcp__iol__accept_ddjj",
+      "mcp__iol__place_order",
+      "mcp__iol__cancel_order",
+      "mcp__iol__place_caucion",
+      "mcp__iol__subscribe_fci",
+      "mcp__iol__redeem_fci",
+      "mcp__iol__create_stop_loss_or_take_profit",
+      "mcp__iol__delete_stop_loss_or_take_profit"
+    ]
+  }
+}

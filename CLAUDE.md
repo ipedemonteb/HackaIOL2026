@@ -1,0 +1,37 @@
+# Hacka IOL 2026
+
+Hackathon de ~6 hs (12/12/2026): un producto sobre el MCP de IOL (preferido) o su API. Prioridad: demo que funcione, rápido y con pocos tokens.
+
+**Producto:** por definir. Completar acá en 3 líneas cuando esté decidido.
+
+## Cómo trabajar
+- Respuestas cortas, en español. Sin resúmenes largos, planes ni docs que nadie pidió.
+- La solución más simple que sirva para la demo. Sin abstracciones "por las dudas", sin tests salvo lógica de plata o cálculos.
+- Ante una duda menor, elegí y avisá en una línea. Preguntá solo si cambia el producto.
+- No uses subagentes ni releas archivos que ya viste.
+- Al terminar un cambio: `pnpm check`. Commits chicos, directo a `main`, solo cuando se pidan.
+
+## Stack
+Monorepo pnpm, todo TypeScript.
+- `apps/web`: Vite + React + Tailwind 4, puerto 5173. Proxy de `/api` al back.
+- UI: shadcn/ui (Base UI, estilo nova, íconos lucide) en `apps/web/src/components/ui`, import con `@/`. Ya están button, card, input, field, select, dialog, alert-dialog, table, tabs, badge, skeleton, spinner, chart y toast. Más: `pnpm dlx shadcn@latest add X -c apps/web`.
+- `apps/api`: Hono en Node (tsx, sin build), puerto 3001. Rutas bajo `/api`.
+- `apps/api/src/iol.ts`: `iol<T>(path, method?, body?)`, cliente REST con login y refresh. Usa la cuenta del `.env`.
+
+Comandos desde la raíz: `pnpm dev`, `pnpm check`, `pnpm build`. Dependencias: `pnpm --filter web add X`.
+
+## Skills
+- `shadcn`: al armar UI con componentes. Para los ya instalados leé el archivo local en vez de bajar docs de la web. Registry por defecto: `@shadcn`, sin preguntar.
+- `frontend-design`: una sola vez, al definir la identidad visual.
+- `dataviz` para gráficos y `claude-api` si el producto usa Claude (vienen con Claude Code).
+
+## IOL
+- MCP: `docs/iol/mcp.md` (tools y auth). En Claude Code está como server `iol`.
+- REST: buscá el endpoint en `docs/iol/README.md` y leé solo ese rango de líneas de `rest-api.md` (6500 líneas, nunca entero).
+- WebSocket de market data: `docs/iol/websocket.md` (buscar con grep).
+- No inventes endpoints, campos ni tools: verificalos en los docs.
+
+## Reglas duras
+- Las cuentas son reales, con plata real. Nunca ejecutes operaciones (órdenes, cauciones, FCI, DDJJ, stop loss) por MCP, REST ni scripts al desarrollar. Para probar, usá lectura y `validate_*` / estimaciones.
+- En el producto, toda operación pasa por validar, mostrar costos y confirmación explícita del usuario.
+- Credenciales y tokens solo en el back y en `.env`. Nunca en el front, logs ni commits.
