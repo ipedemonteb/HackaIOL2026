@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Ban, BadgeCheck, Check, ClipboardCheck, FileText, Minus, Plus, Quote, RefreshCw, SearchX, Send, Users } from 'lucide-react'
+import { Ban, BadgeCheck, Check, ClipboardCheck, FileText, Minus, Pencil, Plus, Quote, RefreshCw, SearchX, Send, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Chip, EstadoVacio, ErrorVisible, LinkFuente, LoginNecesario, Meta, Pagina, Volver } from '@/components/piezas'
@@ -9,6 +9,8 @@ import { Link } from '@/lib/router'
 
 const EVENTO_LABEL: Record<Evento['tipo'], string> = {
   agregada: 'Prueba agregada',
+  quitada: 'Prueba quitada',
+  editada: 'Idea cambiada',
   rechazada: 'Rechazada',
   orden_preparada: 'Orden preparada',
   orden_enviada: 'Orden enviada',
@@ -120,7 +122,7 @@ export default function Canasta({ id }: { id: string }) {
       <Pagina className="max-w-3xl gap-6">
         <Volver to="/">Inicio</Volver>
         <EstadoVacio icono={<SearchX />} titulo="No existe esta canasta">
-          Revisá el link. Las canastas viven en memoria: si el servidor se reinició, pedile a tu IA que arme una nueva.
+          Revisá el link. Puede que la hayas eliminado desde tu IA.
         </EstadoVacio>
       </Pagina>
     )
@@ -339,6 +341,8 @@ function PruebaCita({ prueba: p, nueva }: { prueba: Prueba; nueva: boolean }) {
 
 const EVENTO_ESTILO: Record<Evento['tipo'], { icono: React.ReactNode; punto: string; etiqueta: string }> = {
   agregada: { icono: <Check className="size-3" strokeWidth={3} />, punto: 'bg-sello text-white', etiqueta: 'text-sello' },
+  quitada: { icono: <Minus className="size-3" strokeWidth={3} />, punto: 'bg-muted-foreground text-background', etiqueta: 'text-foreground' },
+  editada: { icono: <Pencil className="size-3" strokeWidth={2.5} />, punto: 'bg-muted-foreground text-background', etiqueta: 'text-foreground' },
   rechazada: { icono: <Ban className="size-3" strokeWidth={2.5} />, punto: 'bg-aviso text-white', etiqueta: 'text-aviso' },
   orden_preparada: {
     icono: <ClipboardCheck className="size-3" strokeWidth={2.5} />,

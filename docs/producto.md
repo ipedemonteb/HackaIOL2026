@@ -61,6 +61,9 @@ IA del usuario ──► Nuestro MCP ──► MCP de IOL (cartera, precios, val
 | `buscar_evidencia` | Empresas, fondos y licitaciones relacionados con una idea o rubro, con ficha, citas y precio. También sirve para ver si una empresa informó lo que dice una nota | `get_asset_quote` |
 | `ultimas_novedades` | Lo último de una empresa, un rubro o el mercado. Separa medios de documentos, con fecha y link | - |
 | `agregar_a_canasta` | Recibe empresa, relación con la idea (a favor o en contra) y cita. **Rechaza si la cita no existe o si viene de un medio o de una ficha** | - |
+| `mis_canastas`, `ver_canasta` | Lista las canastas del usuario y muestra el contenido de una | - |
+| `editar_canasta`, `quitar_de_canasta` | Cambia la idea, o saca una cita o un ticker | - |
+| `eliminar_canastas` | Borra una o varias, después de que el usuario confirma cuáles. No toca órdenes ya enviadas | - |
 | `preparar_orden` | Costos y link de confirmación de una o varias compras, solo con cita verificada. Nunca ejecuta | `validate_order` |
 | `cotizar_lista` | Precio y puntas de varios activos de cualquier tipo a la vez | `get_asset_quote` |
 | `movimientos_del_mercado` | Qué se movió desde la consulta anterior | `get_asset_quote` |

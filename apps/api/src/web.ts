@@ -206,6 +206,7 @@ web.get('/historial', async (c) => {
   const operaciones = (r.operations ?? [])
     .map((o) => {
       const m = movs.get(o.transaction_id)
+      const canastaId = deCanasta.get(String(o.transaction_id)) ?? ''
       return {
         id: o.transaction_id, fecha: o.order_date, tipo: o.type, estado: o.status,
         simbolo: o.symbol, descripcion: o.description, mercado: o.market, moneda: o.currency,
@@ -216,8 +217,9 @@ web.get('/historial', async (c) => {
         liquidacion: m?.settlement_date ?? null,
         // Manual: hecha en IOL o por la IA sin pasar por el enlace de una canasta
         origen: deCanasta.has(String(o.transaction_id)) ? ('canasta' as const) : ('manual' as const),
-        canasta_id: deCanasta.get(String(o.transaction_id)) ?? null,
-        canasta_idea: ideas.get(deCanasta.get(String(o.transaction_id)) ?? '') ?? null,
+        // Si la canasta se eliminó, no hay a dónde linkear
+        canasta_id: ideas.has(canastaId) ? canastaId : null,
+        canasta_idea: ideas.get(canastaId) ?? null,
       }
     })
     .sort((a, b) => b.fecha.localeCompare(a.fecha))

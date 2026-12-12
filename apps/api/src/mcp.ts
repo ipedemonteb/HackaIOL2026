@@ -2,11 +2,12 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod'
 import { cotizar, IOL_DE_PRUEBA, prepararOrden, type Operable } from './broker.ts'
-import { agregar, anotar, canastaDe, Rechazo } from './canasta.ts'
+import { agregar, anotar, cambiarIdea, canastaDe, canastaPropia, canastasDe, eliminar, quitar, Rechazo, type Canasta } from './canasta.ts'
 import { WEB_URL } from './config.ts'
 import { buscar, conPosterior, DATOS_DE_PRUEBA, novedades, type Fragmento, type Posterior } from './evidencia.ts'
 import { conSesion, iolMcp, sesionActual, type SesionIol } from './iol-mcp.ts'
 import { registrarMercado } from './mercado.ts'
+import { cancelarPendientes } from './ordenes.ts'
 import { buscarInstrumento, CLASES, instrumentos, RUBROS, vigentes, type Instrumento } from './instrumentos.ts'
 
 const AVISO =
@@ -72,6 +73,25 @@ const ticker = z.string().describe('Ticker de EE.UU., por ejemplo YPF')
 
 /** Dueño de las canastas. La cuenta del equipo no es una persona: no se las queda */
 const dueno = () => (sesionActual().equipo ? undefined : sesionActual().usuario)
+
+/** Para gestionar canastas. Una persona sin identificar no puede pasar por la cuenta del equipo */
+function gestor() {
+  const usuario = dueno()
+  if (!usuario && !sesionActual().equipo) throw new Rechazo('No pudimos identificar tu cuenta de IOL. Volvé a conectar el MCP.')
+  return usuario
+}
+
+const linkCanasta = (id: string) => `${WEB_URL}/canasta/${id}`
+const resumen = (c: Canasta) => ({
+  canasta_id: c.id,
+  idea: c.idea,
+  creada: c.creada,
+  actualizada: c.actualizada,
+  tickers: [...new Set(c.pruebas.map((p) => p.ticker))],
+  citas: c.pruebas.length,
+  ordenes_preparadas: c.eventos.filter((e) => e.tipo === 'orden_preparada').length,
+  ordenes_enviadas: c.eventos.filter((e) => e.tipo === 'orden_enviada').length,
+})
 
 function crearServidor() {
   const server = new McpServer({ name: 'raglaton', version: '0.1.0' }, { instructions: INSTRUCCIONES })
@@ -204,7 +224,104 @@ function crearServidor() {
     ({ canasta_id, idea, ticker, relacion, fragmento_id, cita }) =>
       responder(DATOS_DE_PRUEBA, async () => {
         const canasta = await agregar({ usuario: dueno(), canastaId: canasta_id, idea, ticker, relacion, fragmentoId: fragmento_id, cita })
-        return { canasta_id: canasta.id, link: `${WEB_URL}/canasta/${canasta.id}`, pruebas: await conPosterior(canasta.pruebas) }
+        return { canasta_id: canasta.id, link: linkCanasta(canasta.id), pruebas: await conPosterior(canasta.pruebas) }
+      }),
+  )
+
+  server.registerTool(
+    'mis_canastas',
+    {
+      title: 'Mis canastas',
+      description:
+        'Lista las canastas del usuario, de la última que cambió a la más vieja, con su idea, tickers, cantidad de citas y órdenes. ' +
+        'Usala para retomar una canasta anterior, o para que el usuario elija cuáles eliminar.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    () =>
+      responder(false, async () => ({
+        canastas: canastasDe(gestor()).map((c) => ({ ...resumen(c), link: linkCanasta(c.id) })),
+      })),
+  )
+
+  server.registerTool(
+    'ver_canasta',
+    {
+      title: 'Ver canasta',
+      description: 'El contenido de una canasta: su idea, las citas verificadas con su fuente y la bitácora de lo que pasó.',
+      inputSchema: { canasta_id: z.string().describe('El que devolvió mis_canastas o agregar_a_canasta') },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    ({ canasta_id }) =>
+      responder(DATOS_DE_PRUEBA, async () => {
+        const c = canastaPropia(canasta_id, gestor())
+        return { ...resumen(c), link: linkCanasta(c.id), pruebas: await conPosterior(c.pruebas), bitacora: c.eventos }
+      }),
+  )
+
+  server.registerTool(
+    'editar_canasta',
+    {
+      title: 'Cambiar la idea de la canasta',
+      description: 'Cambia la idea (el nombre) de una canasta. No toca sus citas. Usala solo si el usuario lo pidió.',
+      inputSchema: {
+        canasta_id: z.string(),
+        idea: z.string().trim().min(1).max(200).describe('La idea nueva, con las palabras del usuario'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    ({ canasta_id, idea }) =>
+      responder(false, async () => {
+        const c = cambiarIdea(canasta_id, gestor(), idea)
+        return {
+          ...resumen(c), link: linkCanasta(c.id),
+          ...(c.pruebas.length && { nota: 'Las citas conservan su relación (a favor o en contra) con la idea anterior: si la idea cambió de sentido, revisalas con el usuario.' }),
+        }
+      }),
+  )
+
+  server.registerTool(
+    'quitar_de_canasta',
+    {
+      title: 'Quitar de la canasta',
+      description:
+        'Quita de una canasta una cita, o todas las de un ticker si no se indica cuál. No vende nada ni cancela órdenes ya enviadas. ' +
+        'Usala solo si el usuario pidió quitarlo. Sin citas de un ticker no se pueden preparar órdenes de ese ticker.',
+      inputSchema: {
+        canasta_id: z.string(),
+        ticker,
+        cita: z.string().min(1).optional().describe('El texto de la cita a quitar, como lo devuelve ver_canasta. Omitilo para quitar todo lo de ese ticker'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    },
+    ({ canasta_id, ticker, cita }) =>
+      responder(DATOS_DE_PRUEBA, async () => {
+        const simbolo = buscarInstrumento(ticker)?.ticker ?? ticker
+        const c = quitar(canasta_id, gestor(), simbolo, cita)
+        if (!c.pruebas.some((p) => p.ticker === simbolo)) cancelarPendientes(c.id, simbolo)
+        return { ...resumen(c), link: linkCanasta(c.id), pruebas: await conPosterior(c.pruebas) }
+      }),
+  )
+
+  server.registerTool(
+    'eliminar_canastas',
+    {
+      title: 'Eliminar canastas',
+      description:
+        'Elimina una o varias canastas, con sus citas y su bitácora. No se puede deshacer. ' +
+        'Antes mostrale al usuario cuáles son (idea y tickers) y esperá que confirme esas; no decidas vos cuáles ya no se usan. ' +
+        'No vende nada ni cancela órdenes ya enviadas, que siguen en mis_ordenes con sus citas.',
+      inputSchema: {
+        canasta_ids: z.array(z.string()).min(1).max(50).describe('Los canasta_id que devolvió mis_canastas y el usuario confirmó'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    },
+    ({ canasta_ids }) =>
+      responder(false, async () => {
+        const usuario = gestor()
+        const eliminadas = eliminar(canasta_ids, usuario)
+        for (const c of eliminadas) cancelarPendientes(c.id)
+        return { eliminadas: eliminadas.map(({ id, idea }) => ({ canasta_id: id, idea })), quedan: canastasDe(usuario).length }
       }),
   )
 

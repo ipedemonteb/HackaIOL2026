@@ -88,6 +88,13 @@ export function ordenPendiente(id: string) {
   return pendientes.get(id)
 }
 
+/** Al sacar algo de la canasta, sus enlaces nuestros sin confirmar dejan de valer. Los de IOL vencen solos. */
+export function cancelarPendientes(canastaId: string, ticker?: string) {
+  for (const p of pendientes.values()) {
+    if (p.canastaId === canastaId && (!ticker || p.citas[0]?.ticker === ticker)) pendientes.delete(p.id)
+  }
+}
+
 /** Solo desde el enlace de confirmación: el usuario tocó "Confirmar". */
 export async function confirmarOrden(id: string) {
   const p = ordenPendiente(id)
