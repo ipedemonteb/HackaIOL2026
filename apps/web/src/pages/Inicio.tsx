@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { FileText, Newspaper, Search, SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,6 +9,7 @@ import {
   EstadoVacio,
   ErrorVisible,
   FragmentoItem,
+  LinkFuente,
   MarcaContexto,
   Pagina,
 } from '@/components/piezas'
@@ -21,6 +22,7 @@ import {
   type Instrumento,
 } from '@/lib/api'
 import { Link } from '@/lib/router'
+import { cn } from '@/lib/utils'
 
 type ResultadoBusqueda = { instrumento: Instrumento; documentos: Fragmento[] }
 
@@ -276,54 +278,140 @@ export default function Inicio() {
         <h2 className="text-xl font-semibold tracking-tight">Novedades</h2>
         <ErrorVisible mensaje={errorNovedades} />
         <div className="grid items-start gap-6 lg:grid-cols-2">
-          <div className="rounded-lg border bg-card">
-            <div className="border-b px-5 py-3.5">
-              <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <FileText className="size-4 text-sello" aria-hidden />
-                Documentos oficiales
-              </h3>
-            </div>
-            <div className="px-5 py-4">
-              {docsOficiales === null ? (
-                !errorNovedades && <Skeleton className="h-32 w-full" />
-              ) : docsOficiales.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Sin documentos oficiales recientes.</p>
-              ) : (
-                <ul>
-                  {docsOficiales.map((f) => (
-                    <FragmentoItem key={f.id} fragmento={f} />
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-dashed bg-card/50">
-            <div className="border-b border-dashed px-5 py-3.5">
-              <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                <Newspaper className="size-4 text-muted-foreground" aria-hidden />
-                Medios
-                <MarcaContexto />
-              </h3>
-            </div>
-            <div className="px-5 py-4">
-              {medios === null ? (
-                !errorNovedades && <Skeleton className="h-32 w-full" />
-              ) : medios.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Sin novedades de medios recientes.</p>
-              ) : (
-                <ul>
-                  {medios.map((f) => (
-                    <FragmentoItem key={f.id} fragmento={f} conMarca={false} />
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
+          <ColumnaNovedades
+            titulo="Documentos oficiales"
+            icono={<FileText className="size-4 text-sello" aria-hidden />}
+            items={docsOficiales}
+            error={!!errorNovedades}
+            vacio="Sin documentos oficiales recientes."
+          />
+          <ColumnaNovedades
+            titulo="Medios"
+            icono={<Newspaper className="size-4 text-muted-foreground" aria-hidden />}
+            extra={<MarcaContexto />}
+            items={medios}
+            error={!!errorNovedades}
+            vacio="Sin novedades de medios recientes."
+            punteada
+          />
         </div>
       </section>
-
     </Pagina>
   )
 }
 
+
+const POR_PAGINA = 5
+
+function ColumnaNovedades({
+  titulo,
+  icono,
+  extra,
+  items,
+  error,
+  vacio,
+  punteada = false,
+}: {
+  titulo: string
+  icono: ReactNode
+  extra?: ReactNode
+  items: Fragmento[] | null
+  error: boolean
+  vacio: string
+  punteada?: boolean
+}) {
+  const [todos, setTodos] = useState(false)
+  const visibles = items && !todos ? items.slice(0, POR_PAGINA) : items
+  return (
+    <div className={cn('rounded-lg border bg-card', punteada && 'border-dashed bg-card/50')}>
+      <div className={cn('flex flex-wrap items-center gap-2 border-b px-5 py-3.5', punteada && 'border-dashed')}>
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          {icono}
+          {titulo}
+        </h3>
+        {items && items.length > 0 && (
+          <span className="text-xs text-muted-foreground tabular-nums">{items.length}</span>
+        )}
+        {extra && <span className="ms-auto">{extra}</span>}
+      </div>
+      <div className="px-5">
+        {items === null ? (
+          !error && (
+            <div className="space-y-3 py-4">
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="h-5 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          )
+        ) : items.length === 0 ? (
+          <p className="py-4 text-sm text-muted-foreground">{vacio}</p>
+        ) : (
+          <ul className={cn('divide-y', punteada && 'divide-dashed')}>
+            {visibles!.map((f) => (
+              <NovedadItem key={f.id} fragmento={f} />
+            ))}
+          </ul>
+        )}
+      </div>
+      {items && items.length > POR_PAGINA && (
+        <div className={cn('border-t px-5 py-2', punteada && 'border-dashed')}>
+          <Button variant="ghost" size="sm" className="-ms-2.5" onClick={() => setTodos(!todos)}>
+            {todos ? 'Ver menos' : `Ver las ${items.length}`}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Títulos de CNV/BYMA vienen en mayúsculas: los pasamos a oración. */
+function tituloLegible(t: string) {
+  if (t !== t.toUpperCase() || !/\p{Lu}/u.test(t)) return t
+  const bajo = t.toLowerCase()
+  return bajo.charAt(0).toUpperCase() + bajo.slice(1)
+}
+
+function NovedadItem({ fragmento: f }: { fragmento: Fragmento }) {
+  const esDocumento = f.tipo === 'documento'
+  return (
+    <li className="space-y-2 py-4">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <span className="font-semibold text-foreground/80">{f.fuente}</span>
+        {f.seccion && <span className="first-letter:uppercase">{f.seccion}</span>}
+        <span aria-hidden>·</span>
+        <time dateTime={f.fecha}>{fmtFecha(f.fecha)}</time>
+        {f.tickers.length > 0 && (
+          <span className="ms-auto flex flex-wrap gap-1">
+            {f.tickers.map((t) => (
+              <Link
+                key={t}
+                to={`/activo/${encodeURIComponent(t)}`}
+                className="rounded border px-1.5 py-0.5 text-[11px] leading-none font-medium text-foreground/80 transition-colors hover:border-sello/40 hover:text-sello"
+              >
+                {t}
+              </Link>
+            ))}
+          </span>
+        )}
+      </div>
+      <h4 className="line-clamp-2 text-[15px] leading-snug font-semibold text-balance">{tituloLegible(f.titulo)}</h4>
+      {f.texto && (
+        <p
+          className={cn(
+            'line-clamp-3',
+            esDocumento
+              ? 'border-s-2 border-sello/30 ps-3 font-serif text-[14.5px] leading-[1.55] text-foreground/80'
+              : 'text-sm leading-relaxed text-muted-foreground',
+          )}
+        >
+          {f.texto}
+        </p>
+      )}
+      {f.link && (
+        <div className="text-xs">
+          <LinkFuente href={f.link}>{esDocumento ? 'Abrir documento' : 'Abrir nota'}</LinkFuente>
+        </div>
+      )}
+    </li>
+  )
+}
