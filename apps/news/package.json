@@ -6,6 +6,7 @@
     "dev": "tsx --env-file-if-exists=../../.env src/index.ts",
     "fetch": "tsx --env-file-if-exists=../../.env src/index.ts",
     "fetch-news": "tsx --env-file-if-exists=../../.env src/index.ts",
+    "vector": "tsx --env-file-if-exists=../../.env src/vector.ts",
     "check": "tsc"
   },
   "dependencies": {
