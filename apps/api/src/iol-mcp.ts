@@ -1,39 +1,25 @@
 // Cliente del MCP de IOL (docs/iol/mcp.md). OAuth con PKCE y registro dinámico.
-// Sesión del equipo: login una vez desde /api/iol/login, tokens en data/ (gitignored).
-// Sesiones de usuario: "Entrar con IOL" desde la web, tokens solo en memoria.
-import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+// Sesión del equipo: login una vez desde /api/iol/login, para la market data pública.
+// Sesiones de usuario: una por cada login, desde la web o desde su IA (oauth.ts). Se guardan en almacen.ts.
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { createHash, randomBytes } from 'node:crypto'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { OAuthClientInformationMixed, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
+import { borrar, guardar, leer } from './almacen.ts'
 import { PUBLIC_URL } from './config.ts'
 
 const SERVER = new URL('https://mcp.invertironline.com')
-const STORE = resolve(import.meta.dirname, '../../../data/iol-mcp.json')
+const REGISTRO = 'iol:cliente' // nuestro registro en IOL, compartido por todas las sesiones
 
-// El archivo guarda el registro del cliente (compartido por todas las sesiones) y la sesión del equipo
-type Archivo = { client?: OAuthClientInformationMixed; tokens?: OAuthTokens; verifier?: string }
-type Datos = Pick<Archivo, 'tokens' | 'verifier'>
+const EQUIPO = 'iol:equipo'
 
-function load(): Archivo {
-  try {
-    return JSON.parse(readFileSync(STORE, 'utf8'))
-  } catch {
-    return {}
-  }
-}
-let archivo = load()
-function guardarArchivo(patch: Partial<Archivo>) {
-  archivo = { ...archivo, ...patch }
-  mkdirSync(dirname(STORE), { recursive: true })
-  writeFileSync(STORE, JSON.stringify(archivo), { mode: 0o600 })
-}
+type Datos = { tokens?: OAuthTokens; verifier?: string }
 
 export class IolLoginRequired extends Error {
   constructor() {
-    super('IOL no está vinculado: abrí /api/iol/login')
+    super('La sesión de IOL no está iniciada o venció. Volvé a entrar con IOL.')
   }
 }
 
@@ -42,19 +28,29 @@ const pendientes = new Map<string, SesionIol>()
 
 export class SesionIol {
   /** A dónde vuelve el navegador después del login (solo sesiones de usuario) */
-  volver = '/'
+  alTerminar = () => '/'
   private datos: Datos
   private authUrl: URL | undefined
   private client: Client | undefined
   private connecting: Promise<Client> | undefined
 
-  constructor(readonly equipo: boolean) {
-    this.datos = equipo ? { tokens: archivo.tokens, verifier: archivo.verifier } : {}
+  constructor(private readonly clave: string) {
+    this.datos = leer<Datos>(clave) ?? {}
+  }
+
+  get equipo() {
+    return this.clave === EQUIPO
   }
 
   private guardar(patch: Partial<Datos>) {
     this.datos = { ...this.datos, ...patch }
-    if (this.equipo) guardarArchivo(patch)
+    if (this.datos.tokens) guardar(this.clave, this.datos)
+    else borrar(this.clave)
+  }
+
+  cerrar() {
+    this.client = undefined
+    this.guardar({ tokens: undefined, verifier: undefined })
   }
 
   private provider: OAuthClientProvider = {
@@ -75,8 +71,8 @@ export class SesionIol {
       pendientes.set(s, this)
       return s
     },
-    clientInformation: () => archivo.client,
-    saveClientInformation: (client) => guardarArchivo({ client }),
+    clientInformation: () => leer<OAuthClientInformationMixed>(REGISTRO),
+    saveClientInformation: (client) => guardar(REGISTRO, client),
     tokens: () => this.datos.tokens,
     saveTokens: (tokens) => this.guardar({ tokens }),
     redirectToAuthorization: (url) => void (this.authUrl = url),
@@ -86,7 +82,7 @@ export class SesionIol {
       return this.datos.verifier
     },
     invalidateCredentials: (scope) => {
-      if (scope === 'all' || scope === 'client') guardarArchivo({ client: undefined })
+      if (scope === 'all' || scope === 'client') borrar(REGISTRO)
       if (scope === 'all' || scope === 'tokens') this.guardar({ tokens: undefined })
       if (scope === 'all' || scope === 'verifier') this.guardar({ verifier: undefined })
     },
@@ -126,15 +122,19 @@ export class SesionIol {
     await this.getClient()
   }
 
+  get vinculada() {
+    return this.datos.tokens !== undefined
+  }
+
   /** Identificador de la cuenta de IOL (claim `sub` del token). undefined si no hay login. */
   get usuario(): string | undefined {
     const token = this.datos.tokens?.access_token
     if (!token) return undefined
     try {
-      return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).sub ?? undefined
-    } catch {
-      return undefined
-    }
+      const { sub } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString())
+      if (sub) return String(sub)
+    } catch {}
+    return this.clave // sin `sub` no se puede saber que dos logins son de la misma persona
   }
 
   async llamar<T = unknown>(name: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -153,8 +153,32 @@ export class SesionIol {
   }
 }
 
-/** Cuenta del equipo: market data pública y el MCP mientras no tenga login por usuario */
-export const equipo = new SesionIol(true)
+/** Cuenta del equipo: market data pública de la web, y el MCP si se conecta con ?clave= */
+export const equipo = new SesionIol(EQUIPO)
+
+// ---- Sesiones de usuario. El token lo tiene solo su dueño (cookie o IA); guardamos el hash. ----
+const sesiones = new Map<string, SesionIol>()
+const claveDe = (token: string) => `sesion:${createHash('sha256').update(token).digest('hex')}`
+
+export function nuevaSesion(): { token: string; sesion: SesionIol } {
+  const token = randomBytes(32).toString('base64url')
+  const sesion = new SesionIol(claveDe(token))
+  sesiones.set(claveDe(token), sesion)
+  return { token, sesion }
+}
+
+export function sesionDeToken(token: string | undefined): SesionIol | undefined {
+  if (!token) return undefined
+  const clave = claveDe(token)
+  let sesion = sesiones.get(clave)
+  if (!sesion && leer(clave)) sesiones.set(clave, (sesion = new SesionIol(clave)))
+  return sesion
+}
+
+/** Todo lo que corre adentro de `conSesion` usa la cuenta de esa persona. Afuera, la del equipo. */
+const actual = new AsyncLocalStorage<SesionIol>()
+export const conSesion = <T>(sesion: SesionIol, fn: () => T): T => actual.run(sesion, fn)
+export const sesionActual = () => actual.getStore() ?? equipo
 
 /** Termina un login de OAuth. Devuelve la sesión que lo había pedido. */
 export async function finishLogin(code: string, state: string | undefined): Promise<SesionIol> {
@@ -185,4 +209,4 @@ export async function iolStatus() {
  * Llama una tool del MCP de IOL y devuelve su structuredContent (o el texto parseado).
  * Las operativas (place_*, accept_ddjj, etc.) solo se llaman desde flujos con confirmación del usuario.
  */
-export const iolMcp = <T = unknown>(name: string, args: Record<string, unknown> = {}) => equipo.llamar<T>(name, args)
+export const iolMcp = <T = unknown>(name: string, args: Record<string, unknown> = {}) => sesionActual().llamar<T>(name, args)

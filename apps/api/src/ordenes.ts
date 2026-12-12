@@ -1,14 +1,12 @@
 // Órdenes contra IOL. Nada se ejecuta sin que el usuario confirme en el enlace:
 // el de IOL si la cuenta está en "Confirmar operaciones", o el nuestro si está en "Automático".
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { guardar, leerTodos } from './almacen.ts'
 import { Rechazo, type Prueba } from './canasta.ts'
 import { PUBLIC_URL } from './config.ts'
 import { iol } from './iol.ts'
-import { iolMcp } from './iol-mcp.ts'
+import { iolMcp, sesionActual, type SesionIol } from './iol-mcp.ts'
 
-const HISTORIAL = resolve(import.meta.dirname, '../../../data/ordenes.jsonl')
 const VENCE_MS = 5 * 60_000
 
 export type Mercado = 'BCBA' | 'NYSE' | 'NASDAQ' | 'AMEX'
@@ -32,9 +30,11 @@ type Validacion =
   | { status: 'requires_ddjj'; message: string }
 
 type Costos = { amount: Dinero; commission: Dinero; regulatory_fees: Record<string, Dinero> }
+/** El MCP de IOL no informa costos: se calculan por REST con la cuenta del .env */
+export const AVISO_COSTOS = 'Costos estimados con una cuenta de referencia: la comisión de tu cuenta puede ser distinta.'
 type Dinero = { currency: string; value: number }
 
-export type Pendiente = { id: string; validationId: string; orden: OrdenIol; citas: Prueba[]; vence: number; costos: Costos | null }
+export type Pendiente = { id: string; validationId: string; orden: OrdenIol; citas: Prueba[]; vence: number; costos: Costos | null; sesion: SesionIol }
 const pendientes = new Map<string, Pendiente>()
 
 /** Costos de IOL por REST (necesita IOL_USERNAME/IOL_PASSWORD). Si no hay, null: no se inventan. */
@@ -70,12 +70,13 @@ export async function validarOrden(orden: OrdenIol, citas: Prueba[]) {
   if (v.status === 'requires_ddjj')
     throw new Rechazo('IOL pide una declaración jurada para esta operación. El usuario tiene que leerla y aceptarla; nosotros no la aceptamos por él.')
   const costos = await estimarCostos(orden)
-  if (v.status === 'requires_confirmation') return { link: v.confirmation_url, vence: v.expires_at, costos, avisos: v.warnings }
+  const avisos = costos ? [...v.warnings, AVISO_COSTOS] : v.warnings
+  if (v.status === 'requires_confirmation') return { link: v.confirmation_url, vence: v.expires_at, costos, avisos }
 
   const id = randomUUID()
   const vence = Date.now() + VENCE_MS
-  pendientes.set(id, { id, validationId: v.validation_id, orden, citas, vence, costos })
-  return { link: `${PUBLIC_URL}/api/ordenes/${id}`, vence: new Date(vence).toISOString(), costos, avisos: v.warnings }
+  pendientes.set(id, { id, validationId: v.validation_id, orden, citas, vence, costos, sesion: sesionActual() })
+  return { link: `${PUBLIC_URL}/api/ordenes/${id}`, vence: new Date(vence).toISOString(), costos, avisos }
 }
 
 export function ordenPendiente(id: string) {
@@ -89,24 +90,26 @@ export async function confirmarOrden(id: string) {
   const p = ordenPendiente(id)
   if (!p) return { estado: 'vencida' as const, mensaje: 'La orden no existe o venció. Pedile a tu IA que la vuelva a preparar.' }
   pendientes.delete(id) // un solo uso
-  const { result } = await iolMcp<{ result: { status: 'placed'; order_id: string } | { status: 'rejected'; messages: { message: string | null }[] } }>(
+  const { result } = await p.sesion.llamar<{ result: { status: 'placed'; order_id: string } | { status: 'rejected'; messages: { message: string | null }[] } }>(
     'place_order',
     { validation_id: p.validationId, ...p.orden },
   )
   if (result.status === 'rejected') return { estado: 'rechazada' as const, mensaje: `IOL rechazó la orden: ${result.messages.map((m) => m.message).join(' ')}` }
-  mkdirSync(dirname(HISTORIAL), { recursive: true })
-  appendFileSync(HISTORIAL, JSON.stringify({ order_id: result.order_id, fecha: new Date().toISOString(), orden: p.orden, citas: p.citas }) + '\n')
+  const fila: Confirmada = { usuario: p.sesion.usuario, order_id: result.order_id, fecha: new Date().toISOString(), orden: p.orden, citas: p.citas }
+  guardar(`orden:${result.order_id}`, fila)
   return { estado: 'enviada' as const, order_id: result.order_id }
 }
 
-/** Órdenes confirmadas desde nuestro enlace, con las citas que las respaldaron y su estado en IOL. */
+type Confirmada = { usuario?: string; order_id: string; fecha: string; orden: OrdenIol; citas: Prueba[] }
+
+/** Órdenes del usuario confirmadas desde nuestro enlace, con las citas que las respaldaron y su estado en IOL. */
 export async function misOrdenes() {
-  let filas: { order_id: string; fecha: string; orden: OrdenIol; citas: Prueba[] }[] = []
-  try {
-    filas = readFileSync(HISTORIAL, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
-  } catch {}
+  const yo = sesionActual().usuario
+  const filas = leerTodos<Confirmada>('orden:')
+    .filter((f) => f.usuario === yo)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
   return Promise.all(
-    filas.map(async (f) => ({
+    filas.map(async ({ usuario: _, ...f }) => ({
       ...f,
       estado_iol: await iolMcp('get_order_status', { order_id: Number(f.order_id) }).catch((e) => ({ error: (e as Error).message })),
     })),

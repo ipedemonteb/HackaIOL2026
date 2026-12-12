@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { guardar, leerTodos } from './almacen.ts'
 import { buscarInstrumento } from './instrumentos.ts'
 import { obtener, type Fragmento } from './evidencia.ts'
 
@@ -21,15 +22,15 @@ export type Canasta = {
   actualizada: string
   pruebas: Prueba[]
   eventos: Evento[]
-  /** Cuenta de IOL (sub) del primero que la abrió logueado en la web */
+  /** Cuenta de IOL (sub) de quien la creó. Sin login en el MCP (?clave=), el primero que la abre en la web */
   dueno?: string
 }
 
 /** La canasta existe pero es de otra persona */
-export class Ajena extends Error {}
+export class Ajena extends Rechazo {}
 
-// En memoria: se pierde al reiniciar el servidor
-const canastas = new Map<string, Canasta>()
+const canastas = new Map(leerTodos<Canasta>('canasta:').map((c) => [c.id, c]))
+const persistir = (c: Canasta) => guardar(`canasta:${c.id}`, c)
 
 const MINIMO_CITA = 40
 const normalizar = (s: string) =>
@@ -59,12 +60,17 @@ export function verCanasta(id: string): Canasta {
 export function anotar(canasta: Canasta, evento: Omit<Evento, 'hora'>) {
   canasta.actualizada = new Date().toISOString()
   canasta.eventos.push({ hora: canasta.actualizada, ...evento })
+  persistir(canasta)
 }
 
-/** Para la web: el primer usuario logueado que la abre queda como dueño */
-export function canastaDe(id: string, usuario: string): Canasta {
+/** Controla que sea de quien la pide. Sin usuario (MCP con ?clave=) no se controla */
+export function canastaDe(id: string, usuario: string | undefined): Canasta {
   const canasta = verCanasta(id)
-  canasta.dueno ??= usuario
+  if (!usuario) return canasta
+  if (!canasta.dueno) {
+    canasta.dueno = usuario
+    persistir(canasta)
+  }
   if (canasta.dueno !== usuario) throw new Ajena('Esta canasta es de otra persona.')
   return canasta
 }
@@ -73,6 +79,7 @@ export const canastasDe = (usuario: string) =>
   [...canastas.values()].filter((c) => c.dueno === usuario).sort((a, b) => b.actualizada.localeCompare(a.actualizada))
 
 export async function agregar(datos: {
+  usuario?: string
   canastaId?: string
   idea?: string
   ticker: string
@@ -80,7 +87,7 @@ export async function agregar(datos: {
   fragmentoId: string
   cita: string
 }): Promise<Canasta> {
-  const existente = datos.canastaId ? verCanasta(datos.canastaId) : undefined
+  const existente = datos.canastaId ? canastaDe(datos.canastaId, datos.usuario) : undefined
   let fragmento: Fragmento | undefined
   let instrumento
   try {
@@ -99,7 +106,7 @@ export async function agregar(datos: {
 
   const ahora = new Date().toISOString()
   const canasta: Canasta = existente ?? {
-    id: randomBytes(6).toString('base64url'), idea: null, creada: ahora, actualizada: ahora, pruebas: [], eventos: [],
+    id: randomBytes(6).toString('base64url'), idea: null, creada: ahora, actualizada: ahora, pruebas: [], eventos: [], dueno: datos.usuario,
   }
   if (datos.idea?.trim()) canasta.idea = datos.idea.trim()
   const cita = normalizar(datos.cita)

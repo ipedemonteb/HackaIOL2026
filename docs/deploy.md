@@ -21,6 +21,7 @@ GitHub Actions (cada día) ─────┼──► Base en Hugging Face ─�
 | Carga inicial | Una Mac, una vez | - |
 | Documentos nuevos | GitHub Actions, una vez por día | Sin límite de minutos en repos públicos |
 | Base LanceDB | Dataset **privado** en Hugging Face | Límite de tamaño **sin verificar** |
+| Sesiones, canastas y órdenes | Postgres de Render | 1 GB, una base por cuenta, **vence a los 30 días** |
 | Noticias | El server, cada 15 min | No usan vectores |
 
 - **El mismo modelo para todo:** carga, documentos nuevos y preguntas. Si se cambia, hay que rehacer la base.
@@ -34,23 +35,29 @@ GitHub Actions (cada día) ─────┼──► Base en Hugging Face ─�
 4. Actions le avisa al server, que baja la versión nueva sin reiniciarse.
 5. Las noticias las trae el server. Si se reinicia, las vuelve a bajar de los feeds.
 
-## 3. Accesos
-`TEAM_KEY` es la clave del equipo. Sin ella, el server no arranca en el deploy. En local es opcional.
+## 3. Cuentas y accesos
+**Cada persona opera con su cuenta de IOL.** Al conectar el MCP, su IA abre el login de IOL; en la web, "Entrar con IOL". Nunca vemos la contraseña.
 
-| Qué | Acceso |
+| Qué | Con qué cuenta |
 |---|---|
-| Web, canasta, evidencia, novedades y precios | Abierto |
-| `preparar_orden` y `mis_ordenes` | Solo conectando el MCP con `/api/mcp?clave=...` |
-| `/api/iol/login` y `/api/iol/portfolio` | El navegador pide contraseña: es la `TEAM_KEY`, con cualquier usuario |
-| `/api/ordenes/:id` | Quien tenga el link. Es imposible de adivinar, vence a los 5 minutos y solo se crea con la clave |
+| MCP (`/api/mcp`): precios, órdenes, historial y canastas | La de quien conectó su IA |
+| Web: cartera y canastas | La de quien entró |
+| Web: precios e históricos | La del equipo, porque son datos públicos |
+| MCP con `?clave=<TEAM_KEY>` | La del equipo. Plan B para la demo: esa URL es un secreto |
 
-La URL con la clave es un secreto: no mostrarla en pantalla durante la demo.
+- **Cómo funciona:** nuestro server hace de OAuth para la IA (`oauth.ts`) y manda el login a IOL (`iol-mcp.ts`). El token que recibe la IA identifica la sesión de IOL de esa persona.
+- **Canastas:** nacen con el dueño que las creó. Otra cuenta no las puede ver ni usar.
+- **IAs habilitadas:** Claude, ChatGPT, Cursor, VS Code y las que corren en la propia computadora. La lista está en `oauth.ts`.
+- **Qué se guarda (`almacen.ts`):** sesiones, canastas y órdenes confirmadas, cifradas con `TEAM_KEY`, en Postgres. Si se cambia `TEAM_KEY`, se pierde todo eso. En local va a `data/almacen.json`.
+- **Costos:** el MCP de IOL no los informa. Se calculan con la cuenta de `IOL_USERNAME` y se avisa que son de referencia.
+- `/api/iol/login` vincula la cuenta del equipo, y pide la `TEAM_KEY` como contraseña.
 
 ## 4. Variables
 
 | Variable | Dónde | Para qué |
 |---|---|---|
-| `TEAM_KEY` | Render (la genera sola) | Proteger la cuenta de IOL |
+| `TEAM_KEY` | Render (la genera sola) | Proteger la cuenta del equipo y cifrar lo guardado |
+| `DATABASE_URL` | Render (la completa solo) | Postgres |
 | `IOL_USERNAME`, `IOL_PASSWORD` | Render | Estimar costos por REST. Comitente de prueba |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Render, GitHub y `.env` | Embeddings. Token con permiso solo de Workers AI |
 | `HF_TOKEN`, `HF_DATASET` | Render (lectura), GitHub y `.env` (escritura) | Bajar y subir la base |
@@ -60,24 +67,25 @@ La URL con la clave es un secreto: no mostrarla en pantalla durante la demo.
 
 ## 5. Cómo se deploya
 1. En Render: New > Blueprint, elegir el repo y completar las variables. La configuración está en `render.yaml`.
-2. Abrir `https://<servicio>.onrender.com/api/iol/login` y entrar con la **comitente de prueba**.
-3. En Claude, agregar un conector personalizado con `https://<servicio>.onrender.com/api/mcp?clave=<TEAM_KEY>`.
+2. Abrir `https://<servicio>.onrender.com/api/iol/login` y entrar con la **comitente de prueba** del equipo. Una sola vez.
+3. En Claude, agregar un conector personalizado con `https://<servicio>.onrender.com/api/mcp` y entrar con la cuenta de IOL propia.
 4. Configurar un monitor externo gratis (UptimeRobot o similar) que pida `/api/health` cada 10 minutos.
 
-Los deploys siguientes son manuales, desde el panel de Render. **Después de cada deploy o reinicio hay que repetir el paso 2.**
+Los deploys siguientes son manuales, desde el panel de Render. Un reinicio no borra sesiones ni canastas.
 
 ## 6. Riesgos
 
 | Riesgo | Qué hacemos |
 |---|---|
 | Render se duerme a los 15 min y tarda hasta 1 min en volver | El monitor externo |
-| Un reinicio borra la sesión de IOL, las canastas y el historial de órdenes | No deployar cerca de la demo y entrar a IOL antes de empezar |
+| La base de Postgres vence a los 30 días | Alcanza para la hackathon. Después habría que crear otra o pagar |
 | IOL no acepta la dirección de retorno pública | Ya aceptó registrar una de `onrender.com`; falta probar el login completo. Si falla, la demo corre desde una Mac |
 | Cloudflare no responde | No hay búsqueda por significado. Novedades, precios y citas siguen |
 
 **Plan B:** Google Cloud Run con el modelo anterior (EmbeddingGemma 300M) adentro. Pide tarjeta y da unas 25 h/mes gratis con 4 GB. Obliga a rehacer la base.
 
 ## 7. Pasos
+- [x] Login de IOL por usuario en el MCP, y sesiones y canastas persistentes
 - [x] Clave del equipo, API sirviendo la web y `render.yaml`
 - [x] Probar EmbeddingGemma 2 y escribir el cliente (`apps/api/src/embeddings.ts`)
 - [ ] Deployar en Render con datos de prueba, entrar a IOL y conectarlo a Claude

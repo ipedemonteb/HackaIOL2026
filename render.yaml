@@ -1,11 +1,17 @@
 # Blueprint de Render. Explicación en docs/deploy.md
+# Gratis: 1 GB, una por cuenta, y vence a los 30 días de creada
+databases:
+  - name: hacka-iol-db
+    plan: free
+    region: virginia
+
 services:
   - type: web
     name: hacka-iol-2026
     runtime: node
     plan: free
     region: virginia
-    # Manual: cada deploy borra el disco y con él la sesión de IOL
+    # Manual: cada deploy corta el servicio un momento
     autoDeploy: false
     # --prod=false: Render usa NODE_ENV=production y el build necesita Vite y TypeScript
     buildCommand: npx -y pnpm@10.34.9 install --frozen-lockfile --prod=false && npx -y pnpm@10.34.9 build
@@ -14,6 +20,10 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 22.19.0
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hacka-iol-db
+          property: connectionString
       - key: TEAM_KEY
         generateValue: true
       - key: IOL_USERNAME

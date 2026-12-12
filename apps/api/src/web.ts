@@ -1,12 +1,11 @@
 // Rutas que usa la web. Públicas: lo nuestro + market data con la cuenta del equipo.
 // Privadas: lo de cada usuario, con su propia sesión de IOL ("Entrar con IOL").
-import { randomBytes } from 'node:crypto'
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { Ajena, canastaDe, canastasDe, Rechazo, type Canasta } from './canasta.ts'
 import { buscar, DATOS_DE_PRUEBA, novedades, type Fragmento } from './evidencia.ts'
 import { buscarInstrumento, vigentes, type Instrumento } from './instrumentos.ts'
-import { IolLoginRequired, iolMcp, iolStatus, SesionIol } from './iol-mcp.ts'
+import { IolLoginRequired, iolMcp, iolStatus, nuevaSesion, sesionDeToken, type SesionIol } from './iol-mcp.ts'
 import { PUBLIC_URL, WEB_URL } from './config.ts'
 import { combinar } from './mcp.ts'
 import { cotizar } from './mercado.ts'
@@ -21,13 +20,7 @@ class NoLogueado extends Error {
   }
 }
 
-// ---- Sesiones de usuario (en memoria: se pierden al reiniciar) ----
-const sesiones = new Map<string, SesionIol>()
-
-function sesionDe(c: Context): SesionIol | undefined {
-  const sid = getCookie(c, 'sid')
-  return sid ? sesiones.get(sid) : undefined
-}
+const sesionDe = (c: Context): SesionIol | undefined => sesionDeToken(getCookie(c, 'sid'))
 
 function usuario(c: Context): { sesion: SesionIol; usuario: string } {
   const sesion = sesionDe(c)
@@ -144,22 +137,19 @@ web.get('/auth/yo', (c) => c.json({ logueado: !!sesionDe(c)?.usuario }))
 web.get('/auth/login', async (c) => {
   const pedido = c.req.query('volver') ?? '/'
   const volver = pedido.startsWith('/') && !pedido.startsWith('//') ? pedido : '/'
-  let sid = getCookie(c, 'sid')
-  let sesion = sid ? sesiones.get(sid) : undefined
-  if (!sid || !sesion) {
-    sid = randomBytes(24).toString('base64url')
-    sesion = new SesionIol(false)
-    sesiones.set(sid, sesion)
-    setCookie(c, 'sid', sid, { httpOnly: true, sameSite: 'Lax', secure: SEGURA, path: '/', maxAge: 60 * 60 * 24 * 7 })
+  let sesion = sesionDe(c)
+  if (!sesion) {
+    const nueva = nuevaSesion()
+    sesion = nueva.sesion
+    setCookie(c, 'sid', nueva.token, { httpOnly: true, sameSite: 'Lax', secure: SEGURA, path: '/', maxAge: 60 * 60 * 24 * 7 })
   }
-  sesion.volver = volver
+  sesion.alTerminar = () => `${WEB_URL}${volver}`
   const url = sesion.usuario ? undefined : await sesion.loginUrl()
   return c.redirect(url ? url.href : `${WEB_URL}${volver}`)
 })
 
 web.post('/auth/salir', (c) => {
-  const sid = getCookie(c, 'sid')
-  if (sid) sesiones.delete(sid)
+  sesionDe(c)?.cerrar()
   deleteCookie(c, 'sid', { path: '/' })
   return c.json({ ok: true })
 })

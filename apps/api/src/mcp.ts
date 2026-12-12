@@ -2,9 +2,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod'
 import { cotizar, IOL_DE_PRUEBA, prepararOrden, type Operable } from './broker.ts'
-import { agregar, anotar, Rechazo, verCanasta } from './canasta.ts'
+import { agregar, anotar, canastaDe, Rechazo } from './canasta.ts'
 import { WEB_URL } from './config.ts'
 import { buscar, DATOS_DE_PRUEBA, novedades, type Fragmento } from './evidencia.ts'
+import { conSesion, sesionActual, type SesionIol } from './iol-mcp.ts'
 import { registrarMercado } from './mercado.ts'
 import { buscarInstrumento, CLASES, instrumentos, RUBROS, vigentes, type Instrumento } from './instrumentos.ts'
 
@@ -68,8 +69,10 @@ const fecha = z.iso.date().optional()
 const rubros = z.array(z.enum(RUBROS)).min(1).optional()
 const ticker = z.string().describe('Ticker de EE.UU., por ejemplo YPF')
 
-/** `operar` en false deja solo las tools que no tocan la cuenta de IOL */
-function crearServidor(operar: boolean) {
+/** Dueño de las canastas. La cuenta del equipo no es una persona: no se las queda */
+const dueno = () => (sesionActual().equipo ? undefined : sesionActual().usuario)
+
+function crearServidor() {
   const server = new McpServer({ name: 'sin-prueba-no-hay-orden', version: '0.1.0' }, { instructions: INSTRUCCIONES })
 
   server.registerTool(
@@ -199,12 +202,12 @@ function crearServidor(operar: boolean) {
     },
     ({ canasta_id, idea, ticker, relacion, fragmento_id, cita }) =>
       responder(DATOS_DE_PRUEBA, async () => {
-        const canasta = await agregar({ canastaId: canasta_id, idea, ticker, relacion, fragmentoId: fragmento_id, cita })
+        const canasta = await agregar({ usuario: dueno(), canastaId: canasta_id, idea, ticker, relacion, fragmentoId: fragmento_id, cita })
         return { canasta_id: canasta.id, link: `${WEB_URL}/canasta/${canasta.id}`, pruebas: canasta.pruebas }
       }),
   )
 
-  const preparar = server.registerTool(
+  server.registerTool(
     'preparar_orden',
     {
       title: 'Preparar órdenes',
@@ -224,7 +227,7 @@ function crearServidor(operar: boolean) {
     },
     ({ canasta_id, ordenes }) =>
       responder(DATOS_DE_PRUEBA || IOL_DE_PRUEBA, async () => {
-        const canasta = verCanasta(canasta_id)
+        const canasta = canastaDe(canasta_id, dueno())
         const { pruebas } = canasta
         // Primero se controla todo: si una no cumple, no se prepara ninguna
         const controlar = () => ordenes.map(({ ticker, monto }) => {
@@ -276,14 +279,13 @@ function crearServidor(operar: boolean) {
       }),
   )
 
-  const { misOrdenes } = registrarMercado(server)
-  if (!operar) for (const tool of [preparar, misOrdenes]) tool.disable()
+  registrarMercado(server)
   return server
 }
 
-/** Sin sesión: cada pedido crea su servidor, así anda en cualquier contenedor. */
-export async function manejarMcp(req: Request, operar: boolean): Promise<Response> {
+/** Sin sesión de MCP: cada pedido crea su servidor, así anda en cualquier contenedor. */
+export async function manejarMcp(req: Request, sesion: SesionIol): Promise<Response> {
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true })
-  await crearServidor(operar).connect(transport)
-  return transport.handleRequest(req)
+  await crearServidor().connect(transport)
+  return conSesion(sesion, () => transport.handleRequest(req))
 }

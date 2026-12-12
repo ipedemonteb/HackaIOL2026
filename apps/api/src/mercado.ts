@@ -2,7 +2,7 @@
 // estén o no en la lista de instrumentos. Solo lectura.
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { iolMcp } from './iol-mcp.ts'
+import { iolMcp, sesionActual } from './iol-mcp.ts'
 import { type Mercado, misOrdenes } from './ordenes.ts'
 
 const AVISO = 'Información con fines informativos. No constituye asesoramiento financiero ni recomendación de inversión.'
@@ -62,7 +62,7 @@ export async function cotizar(pedido: string, m: Mercado) {
   }
 }
 
-// Última foto por símbolo, para "qué se movió desde la vez anterior".
+// Última foto por usuario y símbolo, para "qué se movió desde la vez anterior".
 const ultimaFoto = new Map<string, { precio: number; hora: string }>()
 
 export function registrarMercado(server: McpServer) {
@@ -86,10 +86,11 @@ export function registrarMercado(server: McpServer) {
       annotations: { readOnlyHint: true },
     },
     async ({ simbolos, mercado }) => {
+      const yo = sesionActual().usuario ?? ''
       const filas = (await Promise.all(simbolos.map((s) => cotizar(s, mercado)))).map((c) => {
         if (!('precio' in c) || c.precio == null) return { ...c, desde_consulta_anterior_pct: null }
-        const antes = ultimaFoto.get(c.simbolo)
-        ultimaFoto.set(c.simbolo, { precio: c.precio, hora: c.hora ?? new Date().toISOString() })
+        const antes = ultimaFoto.get(`${yo}|${c.simbolo}`)
+        ultimaFoto.set(`${yo}|${c.simbolo}`, { precio: c.precio, hora: c.hora ?? new Date().toISOString() })
         return {
           ...c,
           desde_consulta_anterior_pct: antes ? +(((c.precio - antes.precio) / antes.precio) * 100).toFixed(2) : null,
@@ -101,7 +102,7 @@ export function registrarMercado(server: McpServer) {
     },
   )
 
-  const ordenes = server.registerTool(
+  server.registerTool(
     'mis_ordenes',
     {
       title: 'Mis órdenes y sus pruebas',
@@ -110,5 +111,4 @@ export function registrarMercado(server: McpServer) {
     },
     async () => responder({ ordenes: await misOrdenes() }),
   )
-  return { misOrdenes: ordenes }
 }

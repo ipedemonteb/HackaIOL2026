@@ -5,22 +5,27 @@ import { Hono } from 'hono'
 import { basicAuth } from 'hono/basic-auth'
 import { html } from 'hono/html'
 import { HTTPException } from 'hono/http-exception'
-import { claveValida, PUBLIC_URL, WEB_URL } from './config.ts'
-import { finishLogin, IolLoginRequired, iolMcp, iolStatus, loginUrl } from './iol-mcp.ts'
-import { confirmarOrden, ordenPendiente } from './ordenes.ts'
+import { claveValida, PUBLIC_URL } from './config.ts'
+import { equipo, finishLogin, IolLoginRequired, iolMcp, iolStatus, loginUrl, sesionDeToken } from './iol-mcp.ts'
+import { AVISO_COSTOS, confirmarOrden, ordenPendiente } from './ordenes.ts'
 import { Rechazo } from './canasta.ts'
 import { manejarMcp } from './mcp.ts'
+import { METADATA, oauth } from './oauth.ts'
 import { web } from './web.ts'
 
 const app = new Hono().basePath('/api')
 
 app.get('/health', (c) => c.json({ ok: true }))
 
-// Sin ?clave= responde solo con las tools que no tocan la cuenta de IOL
+// Cada persona usa su cuenta de IOL: sin login respondemos 401 y su IA abre el login (oauth.ts).
+// Con ?clave= (o en local, sin TEAM_KEY) se usa la cuenta del equipo.
 app.post('/mcp', async (c) => {
-  const clave = c.req.query('clave')
-  if (clave !== undefined && !claveValida(clave)) return c.json({ error: 'Clave incorrecta' }, 401)
-  return manejarMcp(c.req.raw, claveValida(clave))
+  const token = c.req.header('authorization')?.match(/^Bearer (.+)$/i)?.[1]
+  const sesion = token ? sesionDeToken(token) : claveValida(c.req.query('clave')) ? equipo : undefined
+  if (!sesion || (token && !sesion.vinculada)) {
+    return c.json({ error: 'Entrá con tu cuenta de IOL.' }, 401, { 'WWW-Authenticate': `Bearer resource_metadata="${METADATA}"` })
+  }
+  return manejarMcp(c.req.raw, sesion)
 })
 app.on(['GET', 'DELETE'], '/mcp', (c) => c.json({ error: 'Usar POST' }, 405, { Allow: 'POST' }))
 
@@ -28,23 +33,23 @@ app.on(['GET', 'DELETE'], '/mcp', (c) => c.json({ error: 'Usar POST' }, 405, { A
 app.route('/', web)
 
 // El navegador pide usuario (cualquiera) y contraseña (TEAM_KEY)
-const equipo = basicAuth({ verifyUser: (_usuario, clave) => claveValida(clave) })
+const conClave = basicAuth({ verifyUser: (_usuario, clave) => claveValida(clave) })
 
 // Vinculación con el MCP de IOL (una vez, desde el navegador)
 app.get('/iol/status', async (c) => c.json(await iolStatus()))
-app.get('/iol/login', equipo, async (c) => {
+app.get('/iol/login', conClave, async (c) => {
   const url = await loginUrl()
   return url ? c.redirect(url.href) : c.text('IOL ya está vinculado')
 })
 app.get('/iol/callback', async (c) => {
   const code = c.req.query('code')
   if (!code) return c.text(`IOL no devolvió code: ${c.req.query('error') ?? ''}`, 400)
-  // Callback único: sirve para la cuenta del equipo y para "Entrar con IOL" de cada usuario
+  // Callback único: sirve para la cuenta del equipo y para el login de cada usuario, en la web o en su IA
   const sesion = await finishLogin(code, c.req.query('state'))
   if (sesion.equipo) return c.text('IOL vinculado. Ya podés cerrar esta pestaña.')
-  return c.redirect(`${WEB_URL}${sesion.volver}`)
+  return c.redirect(sesion.alTerminar())
 })
-app.get('/iol/portfolio', equipo, async (c) => c.json(await iolMcp('get_portfolio', { currency: c.req.query('currency') ?? 'ARS' })))
+app.get('/iol/portfolio', conClave, async (c) => c.json(await iolMcp('get_portfolio', { currency: c.req.query('currency') ?? 'ARS' })))
 
 // Enlace de confirmación de una orden preparada (cuenta en modo Automático)
 const pagina = (cuerpo: unknown) =>
@@ -57,7 +62,7 @@ app.get('/ordenes/:id', (c) => {
   if (!p) return c.html(pagina(html`<h1>La orden no existe o venció</h1>`), 404)
   const o = p.orden
   const costos = p.costos
-    ? html`<ul><li>Monto: ${p.costos.amount.currency} ${p.costos.amount.value}</li><li>Comisión: ${p.costos.commission.value}</li>${Object.entries(p.costos.regulatory_fees ?? {}).map(([k, d]) => html`<li>${k}: ${d?.value}</li>`)}</ul>`
+    ? html`<ul><li>Monto: ${p.costos.amount.currency} ${p.costos.amount.value}</li><li>Comisión: ${p.costos.commission.value}</li>${Object.entries(p.costos.regulatory_fees ?? {}).map(([k, d]) => html`<li>${k}: ${d?.value}</li>`)}</ul><p><small>${AVISO_COSTOS}</small></p>`
     : html`<p>IOL no pudo estimar los costos en este momento.</p>`
   return c.html(
     pagina(html`<h1>${o.side === 'buy' ? 'Comprar' : 'Vender'} ${o.asset} (${o.market})</h1>
@@ -85,6 +90,7 @@ app.onError((err, c) => {
 const WEB = resolve(import.meta.dirname, '../../web/dist')
 const servidor = new Hono()
 servidor.route('/', app)
+servidor.route('/', oauth)
 servidor.all('/api/*', (c) => c.json({ error: 'No existe' }, 404))
 servidor.use(serveStatic({ root: WEB }))
 servidor.get('*', serveStatic({ root: WEB, path: 'index.html' }))

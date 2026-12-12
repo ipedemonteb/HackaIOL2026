@@ -67,7 +67,7 @@ IA del usuario ──► Nuestro MCP ──► MCP de IOL (cartera, precios, val
 | `mis_ordenes` | Órdenes confirmadas, con su cita y su estado | `get_order_status` |
 | `apuestas_ocultas` (después) | Cruza la cartera con los documentos | `get_portfolio` |
 
-**Canasta:** cada una tiene un código y su link en la web, así varias personas pueden probar sin mezclarse. Vive en memoria: se pierde si se reinicia el servidor.
+**Canasta:** cada una tiene un código y su link en la web, así varias personas pueden probar sin mezclarse. Es de quien la creó y sobrevive a los reinicios.
 
 **Datos:** todo lo que opere IOL, de cualquier tipo. El universo sale de IOL (screener por tipo y panel en la REST); la evidencia, de los documentos de cada emisor:
 
@@ -100,7 +100,7 @@ IA del usuario ──► Nuestro MCP ──► MCP de IOL (cartera, precios, val
 
 **Operar:** modo "Confirmar operaciones" de IOL. La orden sale solo cuando el usuario la confirma en un enlace de IOL, de un solo uso y con vencimiento. Nosotros nunca ejecutamos ni aceptamos una DDJJ por el usuario.
 
-**Login en la demo:** una sola sesión con la comitente de prueba. Ver "Deploy": ese acceso nunca queda abierto.
+**Login:** cada persona entra con su cuenta de IOL, desde su IA o desde la web. Ver `deploy.md`, sección 3.
 
 ### Base vectorial y embeddings
 
@@ -172,7 +172,7 @@ Todo gratis: server en Render, embeddings por API en Cloudflare, actualización 
 - [ ] ¿Qué emisores cargamos primero? Depende del tema de la demo. ¿Cómo bajamos los documentos de CNV/BYMA y de los bonos (no tienen una API como la SEC)?
 - [ ] ¿Con qué contacto nos identificamos ante la SEC? **Bloquea la descarga de balances** (error 403 sin él). Va en `.env`.
 - [x] ¿Dónde deployamos? Render, con los embeddings por API. Ver `deploy.md`. Se evaluó Cloud Run como alternativa (requiere cuenta con tarjeta).
-- [x] ¿Cómo protegemos las tools que usan IOL en el deploy? Con una clave del equipo (`TEAM_KEY`). Como producto, cada usuario entraría con su cuenta.
+- [x] ¿Cómo protegemos las tools que usan IOL en el deploy? Cada usuario entra con su cuenta de IOL.
 - [x] ¿Cada cuánto se actualiza? Noticias cada 15 minutos (en el server), SEC cada hora respetando su límite de pedidos y documentos una vez por día (en GitHub Actions).
 - [x] ¿Cuántos meses de avisos cargamos? 12 (1 año).
 - [ ] ¿Qué medios? Sugerencia: Ámbito, La Nación y CNBC. Si sobra tiempo, Infobae, Clarín y la Reserva Federal.
