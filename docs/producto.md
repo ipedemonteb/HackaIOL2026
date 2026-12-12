@@ -17,6 +17,8 @@ Cruzarlos es parte del valor: "los medios dicen esto, la empresa informó esto o
 
 **Objetivo:** que a IOL le sirva integrarlo. Somos un agregado a su MCP, no un reemplazo: pocas tools, nombres parecidos a los suyos y sin guardar datos de la cuenta más allá de lo necesario.
 
+**Foco: el MCP es el producto.** La web lo apoya: es para quien no está muy metido y para lucirlo en la demo. Usan el mismo motor. Si falta tiempo, manda el MCP.
+
 **Pitch:** "IOL le dio manos a tu IA. Nosotros le exigimos pruebas."
 
 **Qué no es:** un agente propio, un curso de finanzas, una recomendación de inversión ni una promesa de rendimiento. Decimos "empresas relacionadas con tu idea, con evidencia a favor y en contra", nunca "empresas recomendadas".
@@ -45,6 +47,12 @@ IA del usuario ──► Nuestro MCP ──► MCP de IOL (cartera, precios, val
 | Actualizador | Busca documentos y noticias nuevos y los suma a la base, sin intervención de nadie |
 | MCP de IOL | Cartera, precios, validación y confirmación |
 | Nuestra web | Muestra el mapa, la canasta, las pruebas y la cartera |
+
+**La web, en una sola pantalla**
+- **Sin IA conectada:** mapa de temas ya armados, buscador por idea y novedades, con sus citas. Muestra qué dice cada empresa, sin concluir si la idea la beneficia.
+- **Con tu IA conectada:** la canasta se arma en vivo mientras hablás con ella.
+- Los temas del mapa se clasifican una vez, antes de la demo, así no pagamos un modelo.
+- **No tiene:** chat propio, registro de usuarios ni compra.
 
 **Tools propias (borrador)**
 
@@ -80,7 +88,36 @@ IA del usuario ──► Nuestro MCP ──► MCP de IOL (cartera, precios, val
 
 **Operar:** modo "Confirmar operaciones" de IOL. La orden sale solo cuando el usuario la confirma en un enlace de IOL, de un solo uso y con vencimiento. Nosotros nunca ejecutamos ni aceptamos una DDJJ por el usuario.
 
-**Login en la demo:** una sola sesión con la comitente de prueba, todo local. No publicar el servidor sin protección: expondría esa cuenta.
+**Login en la demo:** una sola sesión con la comitente de prueba. Ver "Deploy": ese acceso nunca queda abierto.
+
+### Base vectorial y embeddings
+
+| Pieza | Decisión | Por qué |
+|---|---|---|
+| Embeddings | EmbeddingGemma 300M (q8), dentro de nuestro back | Busca bien en español sobre textos en inglés. Sin API key |
+| Plan B | multilingual-e5-small | Menos preciso, pero usa menos de la mitad de memoria |
+| Base vectorial | LanceDB, embebida | Sin servidor aparte. Filtra por empresa y suma documentos sin duplicar |
+| Fragmentos | ~200 palabras, respetando párrafos | Entran en el modelo y alcanzan para una cita |
+
+Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio, fecha, link, texto y vector. El id evita cargar dos veces lo mismo. El control de citas compara contra el texto, no contra el vector.
+
+**Cómo se busca:** la pregunta se convierte en vector, se filtra por tipo, empresa o fecha, se traen los fragmentos más parecidos y se agrupan por empresa. Documentos y vectores de consulta tienen que salir del mismo modelo: si lo cambiamos, hay que rehacer la base.
+
+**Prueba (12/12/2026, Mac M3):** 1.534 fragmentos de balances 2020 de 12 empresas y 12 preguntas en español. Orientativa: las respuestas correctas las definimos nosotros.
+
+| | EmbeddingGemma | e5-small |
+|---|---|---|
+| Primer resultado correcto | 12 de 12 | 10 de 12 |
+| Aciertos entre los 10 primeros | 83% | 78% |
+| Indexar todo | 4 min 27 s | 30 s |
+| Memoria del proceso | ~1,6 GB | ~0,7 GB |
+
+### Deploy
+- **Un solo contenedor** con API, MCP, actualizador y web. Necesita HTTPS público para conectarlo a Claude. No va en funciones serverless: el modelo tiene que quedar cargado y el actualizador corriendo.
+- **Memoria:** 4 GB con EmbeddingGemma (2 GB quedan justos). Con e5-small alcanzaría 1 o 2 GB.
+- **La base se genera en una Mac y se sube con el deploy.** El servidor solo procesa preguntas y documentos nuevos. Si se reinicia sin disco persistente, vuelve a la base subida y el actualizador baja lo que falte.
+- **No commitear la base ni los textos:** el repo es público.
+- **Acceso a IOL:** con una única sesión compartida, cualquiera con el link podría ver la cuenta de prueba. Las tools de evidencia pueden ser abiertas. Las que usan IOL y la vista de cartera van protegidas, o apagadas en el deploy y encendidas solo en la demo.
 
 ## 4. Alcance de la hackathon
 
@@ -104,13 +141,12 @@ IA del usuario ──► Nuestro MCP ──► MCP de IOL (cartera, precios, val
 
 ### Datos y técnica
 - [ ] ¿Qué 50 empresas? Depende del tema de la demo.
-- [ ] ¿Con qué contacto nos identificamos ante la SEC?
-- [ ] ¿Embeddings locales? Sugerencia: sí, multilingües y sin API key (preguntas en español, documentos en inglés).
-- [ ] ¿Qué base vectorial? Tiene que permitir sumar documentos sin rehacer todo. Sugerencia: una embebida, sin servidor aparte.
+- [ ] ¿Con qué contacto nos identificamos ante la SEC? **Bloquea la descarga de balances** (error 403 sin él). Va en `.env`.
+- [ ] ¿Dónde deployamos? Tiene que aceptar contenedores siempre encendidos con 4 GB.
+- [ ] ¿Cómo protegemos las tools que usan IOL en el deploy? Lo correcto es que cada usuario entre con su cuenta; para la demo, una clave del equipo.
 - [ ] ¿Cada cuánto se actualiza? Sugerencia: 15 minutos, respetando el límite de pedidos de la SEC.
 - [ ] ¿Cuántos meses de avisos cargamos? Sugerencia: 6.
 - [ ] ¿Qué medios? Sugerencia: Ámbito, La Nación y CNBC. Si sobra tiempo, Infobae, Clarín y la Reserva Federal.
-- [ ] ¿La web tiene un buscador sin IA? Sugerencia: sí, como plan B de la demo.
 
 ### Demo y equipo
 - [ ] ¿Con qué IA se presenta? Sugerencia: Claude.
@@ -135,7 +171,8 @@ En este orden, antes de construir el resto:
 1. **Conexión con el MCP de IOL** desde nuestro back: login y lectura de la cartera de prueba. Tope: 45 minutos. Plan B: la API REST, que da cartera, precios y costos pero **pierde el enlace de confirmación**.
 2. **Calidad de las citas** con 5 empresas: que distinga lo central de una simple mención.
 3. **Avisos recientes:** sacar el texto útil de un 8-K y un 6-K. A veces el documento principal es una carátula y el contenido está en los anexos.
-4. **Enlace de confirmación:** qué tool lo devuelve, si es uno por orden y qué pasa con el mercado cerrado.
+4. **Deploy vacío:** subir temprano un contenedor con el modelo cargado y conectarlo a Claude, antes de tener todo hecho.
+5. **Enlace de confirmación:** qué tool lo devuelve, si es uno por orden y qué pasa con el mercado cerrado.
 
 ## 8. Lo que sabemos
 
@@ -143,7 +180,8 @@ En este orden, antes de construir el resto:
 - El MCP de IOL documenta 34 tools y ninguna trae noticias, balances ni prospectos.
 - Su servidor usa OAuth y publica una dirección para registrar clientes.
 - El modo "Confirmar operaciones" existe y deshabilita la ejecución directa.
-- La SEC respondió sin API key. Probamos Nvidia e YPF (documentos hasta el 30/11/2026).
+- La SEC lista los documentos sin API key (Nvidia e YPF, hasta el 30/11/2026), pero **para descargarlos exige identificarse**.
+- LanceDB suma documentos sin duplicar y busca filtrando por empresa (13 ms con 1.534 fragmentos).
 - Los feeds de Ámbito, La Nación, Infobae, Clarín y CNBC respondieron el 12/12/2026 con notas del día. El de la Reserva Federal, con comunicados hasta el 11/12. El de El Cronista que probamos dio error.
 
 **Sin verificar**
@@ -152,6 +190,8 @@ En este orden, antes de construir el resto:
 - Que los tickers elegidos estén disponibles en IOL.
 - Que los feeds tengan suficientes notas sobre las empresas que elijamos.
 - Las condiciones de uso de cada medio.
+- La licencia de EmbeddingGemma para un uso comercial de IOL.
+- Cuánto tardan las búsquedas en el servidor: solo medimos en una Mac.
 
 **Preguntas para un mentor**
 - [ ] ¿Los términos del MCP permiten un intermediario como el nuestro?
