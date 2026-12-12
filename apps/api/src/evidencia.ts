@@ -12,7 +12,7 @@ export type Fragmento = {
   /** Solo `documento` vale como prueba. `ficha` es el resumen que escribimos nosotros */
   tipo: 'documento' | 'medio' | 'ficha'
   fuente: string
-  seccion: 'negocio' | 'riesgos' | 'resultados' | 'aviso' | 'noticia' | 'ficha'
+  seccion: 'negocio' | 'riesgos' | 'resultados' | 'emision' | 'aviso' | 'noticia' | 'ficha'
   /** AAAA-MM-DD */
   fecha: string
   link: string

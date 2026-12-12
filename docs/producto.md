@@ -3,15 +3,15 @@
 > Documento de trabajo. `[ ]` es una decisión abierta. "Sugerencia" es una propuesta, no algo decidido.
 
 ## 1. La idea
-Un MCP montado sobre el de IOL. Conectás tu propia IA, explorás empresas por tema, consultás la actualidad en medios y en documentos oficiales, invertís a partir de una idea y cada compra queda respaldada por una cita real de los documentos de la empresa.
+Un MCP montado sobre el de IOL. Conectás tu propia IA, explorás por tema todo lo que opera IOL (acciones, CEDEARs, bonos, ONs, letras, ETFs, fondos), consultás la actualidad en medios y en documentos oficiales, invertís a partir de una idea y cada compra queda respaldada por una cita real de un documento del emisor.
 
-**Problema:** hoy una IA puede ayudarte a comprar una acción por algo que inventó, y nadie lo controla. Además, la gente tiene ideas sobre el mundo pero no sabe en qué empresa ponerlas.
+**Problema:** hoy una IA puede ayudarte a comprar una acción por algo que inventó, y nadie lo controla. Además, la gente tiene ideas sobre el mundo pero no sabe en qué activo ponerlas.
 
 **Diferencial:** la plataforma no le cree a la IA, le exige pruebas. Si la cita no existe en el documento, no se prepara la orden. Es una regla del código, no un pedido a la IA. Y la evidencia sale de una base propia que se actualiza sola, no de la memoria del modelo ni de lo que encuentre en internet.
 
 **Dos niveles de información:**
 - **Noticias de medios = contexto.** Cuentan qué está pasando y qué mirar. No habilitan una orden.
-- **Documentos de la empresa = prueba.** Son lo único que habilita una orden.
+- **Documentos del emisor = prueba.** La empresa, el Estado o el fiduciario que emitió el activo. Son lo único que habilita una compra.
 
 Cruzarlos es parte del valor: "los medios dicen esto, la empresa informó esto otro".
 
@@ -26,8 +26,8 @@ Cruzarlos es parte del valor: "los medios dicen esto, la empresa informó esto o
 ## 2. Recorrido del usuario
 1. **Explorar.** "¿Qué empresas están relacionadas con la IA?" Recibe un mapa según la relación de cada una: fabrica los chips, provee energía, la usa, la ve como amenaza.
 2. **Informarse.** "¿Qué pasó con YPF últimamente?" Recibe, de una empresa o un rubro, lo que dicen los medios y lo que informó la empresa, por separado y con fecha y link. También sirve para el contexto general (dólar, tasas).
-3. **Decidir.** Toca una empresa o escribe una idea ("la IA va a necesitar muchísima energía"). Ve qué dice cada empresa, a favor y en contra de esa idea, con citas. La decisión es suya.
-4. **Invertir.** Elige empresas y monto, ve los costos y confirma en el enlace de IOL.
+3. **Decidir.** Toca un activo (acción, bono, ON) o escribe una idea ("la IA va a necesitar muchísima energía"). Ve qué dice cada empresa, a favor y en contra de esa idea, con citas. La decisión es suya.
+4. **Invertir.** Elige activos y monto, ve los costos y confirma en el enlace de IOL.
 5. **Seguir.** Queda guardado por qué compró, para revisarlo cuando aparece un documento nuevo.
 
 También al revés: **"¿a qué estoy apostando sin saberlo?"**, sobre su cartera real.
@@ -62,13 +62,25 @@ IA del usuario ──► Nuestro MCP ──► MCP de IOL (cartera, precios, val
 | `ultimas_novedades` | Lo último de una empresa, un rubro o el mercado. Separa medios de documentos, con fecha y link | - |
 | `agregar_a_canasta` | Recibe empresa, relación con la idea (a favor o en contra) y cita. **Rechaza si la cita no existe o si viene de un medio o de una ficha** | - |
 | `preparar_orden` | Costos y link de confirmación de una o varias compras, solo con cita verificada. Nunca ejecuta | `validate_order` |
+| `cotizar_lista` | Precio y puntas de varios activos de cualquier tipo a la vez | `get_asset_quote` |
+| `movimientos_del_mercado` | Qué se movió desde la consulta anterior | `get_asset_quote` |
+| `mis_ordenes` | Órdenes confirmadas, con su cita y su estado | `get_order_status` |
 | `apuestas_ocultas` (después) | Cruza la cartera con los documentos | `get_portfolio` |
 
 **Canasta:** cada una tiene un código y su link en la web, así varias personas pueden probar sin mezclarse. Vive en memoria: se pierde si se reinicia el servidor.
 
-**Datos:** unas 50 empresas (CEDEARs y argentinas que cotizan en EE.UU.), con documentos de la SEC:
-- **Base:** último balance anual (10-K o 20-F). Dice a qué se dedica la empresa y qué riesgos tiene.
-- **Actualidad oficial:** avisos recientes (8-K y 6-K), como resultados, acuerdos o cambios de directorio.
+**Datos:** todo lo que opere IOL, de cualquier tipo. El universo sale de IOL (screener por tipo y panel en la REST); la evidencia, de los documentos de cada emisor:
+
+| Activo | Documentos del emisor |
+|---|---|
+| CEDEARs y ADRs argentinos | SEC: balance anual (10-K o 20-F) y avisos (8-K, 6-K) |
+| Acciones argentinas | CNV/BYMA: estados contables, memoria y hechos relevantes |
+| Obligaciones negociables | CNV: prospecto, suplemento y hechos relevantes del emisor |
+| Bonos y letras del Estado | Prospecto o condiciones de emisión (Economía, BCRA, provincia) |
+| ETFs | Prospecto del fondo |
+| Fondos (FCI) | Reglamento de gestión (CNV) |
+
+- Cargamos documentos de a poco, empezando por los activos de la demo. **Un activo sin documentos en la base se puede consultar, pero no se puede comprar desde nuestro MCP.**
 
 **Medios (contexto):** feeds RSS gratis y sin API key. Para empezar: Ámbito, La Nación y CNBC.
 - Guardamos y mostramos solo título, resumen corto, medio, fecha y link. Nunca la nota completa, aunque el feed la traiga.
@@ -77,7 +89,7 @@ IA del usuario ──► Nuestro MCP ──► MCP de IOL (cartera, precios, val
 - Al contrastar, si no aparece decimos "no encontramos confirmación en los documentos cargados", nunca "es falso".
 
 **Actualización automática**
-1. Cada cierto tiempo, el actualizador consulta la SEC por cada empresa y los feeds de los medios.
+1. Cada cierto tiempo, el actualizador consulta las fuentes de cada emisor (SEC, CNV/BYMA) y los feeds de los medios.
 2. Si hay un documento o una nota que no tenemos, lo baja, lo corta en fragmentos y lo suma a la base. No se reprocesa lo anterior.
 3. Cada fragmento guarda empresa, tipo (documento o medio), fecha y link. Las respuestas muestran la fecha, y las novedades se ordenan por fecha además de por parecido.
 4. La web muestra cuándo se actualizó por última vez.
@@ -149,22 +161,22 @@ Cada fragmento guarda: id, empresa, tipo (documento o medio), formulario o medio
 | 1. Obligatorio | Explorar por tema, novedades (documentos y medios), actualización automática, buscar por idea, control de citas, costos y web |
 | 2. Después | Enlace de confirmación, contrastar noticias con documentos y apuestas ocultas de la cartera |
 | 3. Si sobra tiempo | Alerta cuando un documento nuevo afecta la razón de una compra |
-| Por etapas | 1) Acciones y CEDEARs. 2) Entre 5 y 10 fondos. 3) Licitaciones, solo informativas: el MCP de IOL no documenta tools para operarlas |
-| Afuera | Cauciones, opciones, notas completas de medios y login para varios usuarios |
+| Por etapas | 1) Acciones, CEDEARs, bonos y ONs. 2) Entre 5 y 10 fondos. 3) Licitaciones, solo informativas: el MCP de IOL no documenta tools para operarlas |
+| Afuera | Cauciones (no hay emisor ni documento que citar), opciones, notas completas de medios y login para varios usuarios |
 
 ## 6. Decisiones abiertas
 
 ### Producto
 - [ ] Nombre:
-- [ ] ¿Para quién es? Sugerencia: quien ya usa una IA e invierte, o quiere empezar, y no sabe en qué empresa poner sus ideas.
+- [ ] ¿Para quién es? Sugerencia: quien ya usa una IA e invierte, o quiere empezar, y no sabe en qué activo poner sus ideas.
 - [ ] ¿Qué categorías tiene el mapa? ¿Fijas o según el tema? Sugerencia: pocas y fijas (lo vende, lo provee, lo usa, lo amenaza).
 - [ ] ¿Cómo separamos "central en el negocio" de "apenas una mención"? Es clave: hoy casi todas nombran la IA.
 - [ ] ¿Cuántas empresas por canasta? Sugerencia: 2 o 3 en la demo.
-- [ ] ¿Qué pasa si no hay evidencia? Sugerencia: decirlo, sin forzar resultados, y aclarar que se busca solo entre las empresas cargadas.
+- [ ] ¿Qué pasa si no hay evidencia? Sugerencia: decirlo, sin forzar resultados, y aclarar que se busca solo entre los documentos cargados.
 - [ ] ¿Qué se hace en el chat y qué en la web? Sugerencia: se pide en el chat y se mira en la web.
 
 ### Datos y técnica
-- [ ] ¿Qué 50 empresas? Depende del tema de la demo.
+- [ ] ¿Qué emisores cargamos primero? Depende del tema de la demo. ¿Cómo bajamos los documentos de CNV/BYMA y de los bonos (no tienen una API como la SEC)?
 - [ ] ¿Con qué contacto nos identificamos ante la SEC? **Bloquea la descarga de balances** (error 403 sin él). Va en `.env`.
 - [ ] ¿Dónde deployamos? Sugerencia: probar Cloud Run primero. ¿Alguien del equipo tiene cuenta con tarjeta?
 - [ ] ¿Cómo protegemos las tools que usan IOL en el deploy? Lo correcto es que cada usuario entre con su cuenta; para la demo, una clave del equipo.
@@ -205,13 +217,14 @@ En este orden, antes de construir el resto:
 - Su servidor usa OAuth y publica una dirección para registrar clientes.
 - El modo "Confirmar operaciones" existe y deshabilita la ejecución directa.
 - La SEC lista los documentos sin API key (Nvidia e YPF, hasta el 30/11/2026), pero **para descargarlos exige identificarse**.
+- La comitente de prueba tiene saldo ($10.000.000 y US$ 10.000) y ninguna tenencia (12/12/2026). Es plata ficticia del mercado falso.
+- El back se conecta al MCP de IOL (OAuth, login una vez desde `/api/iol/login`). En modo Automático, validar devuelve un `validation_id` y no un enlace: el enlace de confirmación lo damos nosotros (`/api/ordenes/:id`).
 - LanceDB suma documentos sin duplicar y busca filtrando por empresa (13 ms con 1.534 fragmentos).
 - Los feeds de Ámbito, La Nación, Infobae, Clarín y CNBC respondieron el 12/12/2026 con notas del día. El de la Reserva Federal, con comunicados hasta el 11/12. El de El Cronista que probamos dio error.
 
 **Sin verificar**
 - Que IOL acepte nuestra dirección de retorno en el login.
-- Que la comitente de prueba tenga tenencias y saldo.
-- Que los tickers elegidos estén disponibles en IOL.
+- Que IOL opere los activos de la demo (se ve con `get_asset_info`).
 - Que los feeds tengan suficientes notas sobre las empresas que elijamos.
 - Las condiciones de uso de cada medio.
 - La licencia de EmbeddingGemma para un uso comercial de IOL.
@@ -229,12 +242,12 @@ En este orden, antes de construir el resto:
 |---|---|
 | ¿En qué se diferencia del MCP de IOL? | IOL ejecuta sobre un ticker que ya elegiste. Nosotros te ayudamos a encontrarlo y exigimos una prueba antes de la orden. |
 | ¿Claude no puede buscar esto solo? | Puede buscar, pero nadie controla lo que cita ni de cuándo es. Acá la fuente es conocida y fechada, y sin cita verificada no hay orden. |
-| ¿Qué tan actual es la información? | La base se actualiza sola con lo que las empresas presentan ante la SEC, y con los feeds de los medios, y cada dato muestra su fecha. |
+| ¿Qué tan actual es la información? | La base se actualiza sola con lo que publican los emisores (SEC, CNV/BYMA) y con los feeds de los medios, y cada dato muestra su fecha. |
 | ¿Pueden usar contenido de los medios? | En la demo mostramos solo título, resumen y link al medio. Para producción haría falta un acuerdo con cada uno. |
-| ¿Y si la noticia es falsa? | Una noticia nunca habilita una orden. Solo lo hace un documento de la empresa. |
+| ¿Y si la noticia es falsa? | Una noticia nunca habilita una orden. Solo lo hace un documento del emisor. |
 | ¿La cita prueba que es buena inversión? | No. Prueba que la empresa lo dijo. La decisión sigue siendo del usuario. |
 | ¿No está todo en el precio? | Probablemente. No prometemos ganarle al mercado, sino que sepas qué comprás y por qué. |
-| ¿Esto es asesoramiento financiero? | No es lo que buscamos dar: mostramos qué publicó cada empresa, con su fuente, y el usuario decide. No decimos qué comprar, cuánto ni qué va a rendir. El encuadre legal definitivo lo tiene que validar IOL. |
+| ¿Esto es asesoramiento financiero? | No es lo que buscamos dar: mostramos qué publicó cada emisor, con su fuente, y el usuario decide. No decimos qué comprar, cuánto ni qué va a rendir. El encuadre legal definitivo lo tiene que validar IOL. |
 | ¿Qué pasa con la seguridad? | No ejecutamos órdenes: el usuario confirma en IOL. Como producto, habría que resolver la custodia de accesos, o integrarlo en el MCP de IOL. |
 | ¿Qué gana IOL? | Más caminos de una idea a una orden, sin pagar un agente. |
 

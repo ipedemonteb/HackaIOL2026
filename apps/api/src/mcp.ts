@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { cotizar, IOL_DE_PRUEBA, prepararOrden, type Operable } from './broker.ts'
 import { agregar, Rechazo, verCanasta } from './canasta.ts'
 import { buscar, DATOS_DE_PRUEBA, novedades, type Fragmento } from './evidencia.ts'
+import { registrarMercado } from './mercado.ts'
 import { buscarInstrumento, CLASES, instrumentos, RUBROS, vigentes, type Instrumento } from './instrumentos.ts'
 
 const AVISO =
@@ -243,8 +244,9 @@ function crearServidor() {
             listas.map(async ({ i, monto, citas }) => {
               const datos = { ticker: i.ticker, nombre: i.nombre, simbolo: i.iol.simbolo, mercado: i.iol.mercado }
               try {
-                return { ...datos, ...(await prepararOrden(i, monto)), citas }
+                return { ...datos, ...(await prepararOrden(i, monto, citas)), citas }
               } catch (err) {
+                if (err instanceof Rechazo) return { ...datos, error: err.message }
                 console.error(err)
                 return { ...datos, error: 'IOL no pudo preparar esta orden.' }
               }
@@ -254,6 +256,7 @@ function crearServidor() {
       }),
   )
 
+  registrarMercado(server)
   return server
 }
 

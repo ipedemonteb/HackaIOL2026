@@ -2,17 +2,18 @@
 
 > Para quien arma el dataset: alcanza con las secciones 1 a 3. El resto explica qué hacemos después con los datos.
 
-**Para qué sirve.** El usuario escribe una idea ("la IA va a necesitar muchísima energía") y la base devuelve los párrafos de documentos de empresas que hablan de eso. Esos párrafos se muestran como cita, y sin una cita real de un documento de la empresa no se prepara la orden. Por eso importan el **texto literal, la fecha y el link** de cada fuente.
+**Para qué sirve.** El usuario escribe una idea ("la IA va a necesitar muchísima energía") y la base devuelve los párrafos de documentos de emisores (empresas, Estado, fiduciarios) que hablan de eso. Esos párrafos se muestran como cita, y sin una cita real de un documento del emisor no se prepara la orden de compra. Por eso importan el **texto literal, la fecha y el link** de cada fuente.
 
 ## 1. Qué buscar
 
 | Fuente | Tipo | Qué sirve | Qué no |
 |---|---|---|---|
-| Balance anual (10-K, o 20-F para las argentinas) | `documento` | Negocio, riesgos y comentario de resultados de la gerencia | Tablas, notas contables, firmas, texto legal |
-| Avisos (8-K, 6-K) | `documento` | Cuerpo y comunicado de prensa anexo | Carátula y formularios |
+| Balance anual (10-K, 20-F; o estados contables y memoria en CNV) | `documento` | Negocio, riesgos y comentario de resultados de la gerencia | Tablas, notas contables, firmas, texto legal |
+| Avisos (8-K, 6-K, hechos relevantes de CNV/BYMA) | `documento` | Cuerpo y comunicado de prensa anexo | Carátula y formularios |
+| Prospecto o condiciones de emisión (bonos, letras, ONs, ETFs) | `documento` | Destino de los fondos, moneda, amortización, garantías, riesgos | Formularios y anexos legales |
 | Noticias de medios | `medio` | Título y resumen corto | La nota completa: no la guardamos, aunque esté disponible |
 
-- **Empresas:** unas 50, CEDEARs y argentinas que cotizan en EE.UU. **Empezar con 5** y probar todo el recorrido antes de sumar el resto.
+- **Activos:** cualquiera que opere IOL: acciones, CEDEARs, bonos, ONs, letras, ETFs, fondos. **Empezar con 5 de tipos distintos** (ej. un CEDEAR, una acción argentina, un bono) y probar todo el recorrido antes de sumar el resto.
 - **Período:** el último balance anual de cada empresa y, como sugerencia, 6 meses de avisos.
 - **Idioma:** el original, sin traducir. El modelo busca en español sobre textos en inglés.
 - **Formato:** HTML o texto antes que PDF, porque separar secciones de un PDF es mucho más difícil.
@@ -45,12 +46,12 @@ Un archivo JSONL: un documento por línea, con esta forma (acá en varias línea
 
 | Campo | Regla |
 |---|---|
-| `tickers` | Lista, con el ticker de EE.UU. Una noticia puede nombrar varias empresas. Vacía si es del mercado en general |
+| `tickers` | Lista, con el `ticker` de la lista `instrumentos` (en empresas, el de EE.UU.). Una noticia puede nombrar varias empresas y un prospecto cubrir varios bonos: listarlos todos. Vacía si es del mercado en general |
 | `tipo` | `documento` (lo publicó la empresa) o `medio` |
-| `fuente` | `10-K`, `20-F`, `8-K`, `6-K` o el nombre del medio |
+| `fuente` | `10-K`, `20-F`, `8-K`, `6-K`, `CNV`, `BYMA`, `prospecto` o el nombre del medio |
 | `fecha` | De publicación, `AAAA-MM-DD`. No la de descarga ni la del cierre del ejercicio |
 | `link` | Al documento original, no a un buscador. Es único: con él evitamos duplicados |
-| `secciones[].nombre` | `negocio`, `riesgos`, `resultados`, `aviso` o `noticia` |
+| `secciones[].nombre` | `negocio`, `riesgos`, `resultados`, `emision` (condiciones de un bono, ON o ETF), `aviso` o `noticia` |
 | `secciones[].texto` | Literal, con los párrafos separados por una línea en blanco |
 
 **Si separar las secciones lleva mucho tiempo**, pasar el HTML original con `tickers`, `tipo`, `fuente`, `fecha` y `link`. Lo separamos nosotros.
@@ -62,7 +63,7 @@ Un archivo JSONL: un documento por línea, con esta forma (acá en varias línea
 - **Asignar una noticia a la empresa equivocada.** Ante la duda, no asignarla.
 - **Subir los datos al repo.** Es público. Pasarlos por otro lado.
 
-La SEC exige identificarse con un contacto para descargar documentos. Sin eso responde 403. El contacto va en `.env`, nunca en el código.
+Para los documentos de la SEC: la SEC exige identificarse con un contacto para descargar documentos. Sin eso responde 403. El contacto va en `.env`, nunca en el código.
 
 ## 4. Del dataset a la base
 

@@ -2,8 +2,8 @@
 
 Hackathon de ~6 hs (12/12/2026): un producto sobre el MCP de IOL (preferido) o su API. Prioridad: demo que funcione, rápido y con pocos tokens.
 
-**Producto:** un MCP montado sobre el de IOL. El usuario conecta su propia IA, explora empresas por tema, ve actualidad e invierte a partir de una idea.
-Regla central: sin una cita verificada en un documento de la empresa, no se prepara la orden. Las noticias de medios son contexto, nunca prueba.
+**Producto:** un MCP montado sobre el de IOL. El usuario conecta su propia IA, explora por tema cualquier activo que opere IOL (acciones, CEDEARs, bonos, ONs, letras, ETFs), ve actualidad e invierte a partir de una idea.
+Regla central: sin una cita verificada en un documento del emisor, no se prepara la orden de compra. Las noticias de medios son contexto, nunca prueba.
 El foco es el MCP; la web lo apoya. Definición, decisiones abiertas y qué probar primero: `docs/producto.md`.
 
 ## Cómo trabajar
@@ -34,7 +34,7 @@ Comandos desde la raíz: `pnpm dev`, `pnpm check`, `pnpm build`. Dependencias: `
 - No inventes endpoints, campos ni tools: verificalos en los docs.
 
 ## Reglas duras
-- Las cuentas son reales, con plata real. Nunca ejecutes operaciones (órdenes, cauciones, FCI, DDJJ, stop loss) por MCP, REST ni scripts al desarrollar. Para probar, usá lectura y `validate_*` / estimaciones.
+- La cuenta del equipo opera en el mercado falso de la hackathon, con plata ficticia, compartido con los demás equipos. Igual, no ejecutes operaciones (órdenes, cauciones, FCI, DDJJ, stop loss) sin que se pida: el saldo puede contar en la competencia. Para probar, usá lectura y `validate_*` / estimaciones.
 - En el producto, toda operación pasa por validar, mostrar costos y confirmación explícita del usuario.
 - **No damos asesoramiento financiero: damos información con fuentes.** Es un límite legal. Ni las tools, ni la web, ni los textos dicen qué comprar, vender o mantener, cuánto poner ni qué va a rendir. No usar "recomendado", "conviene", "oportunidad" ni puntajes de inversión. Detalle en `docs/producto.md`, sección 4.
 - **Todo tiene que poder deployarse para la entrega, en lo posible gratis.** Antes de sumar una dependencia o servicio, mirar memoria, costo y si funciona en un contenedor. Nada que solo ande en una Mac.

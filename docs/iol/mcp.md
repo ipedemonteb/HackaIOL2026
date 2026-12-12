@@ -2,6 +2,7 @@
 
 Fuente: https://mcp.invertironline.com/documentacion-tecnica
 
+- En la hackathon la cuenta opera en un mercado falso, con plata ficticia (12/12/2026: $10.000.000 y US$ 10.000, sin tenencias).
 - URL: `https://mcp.invertironline.com` (Streamable HTTP)
 - Auth: OAuth 2.0 authorization code + PKCE (S256), cliente público (sin secret), refresh token. Registro dinámico en `/register`. Metadata en `/.well-known/oauth-authorization-server`.
 - Modo de acceso, lo elige el usuario al vincular: Automático, Confirmar operaciones (se ejecuta desde un link de un solo uso) o Solo lectura. En los dos últimos, las tools de ejecución directa no están disponibles.
@@ -17,7 +18,7 @@ Fuente: https://mcp.invertironline.com/documentacion-tecnica
 ## Validación, no envían nada (4)
 `validate_order`, `validate_caucion`, `validate_fci_subscription`, `validate_fci_redemption`
 
-## Operativas, PLATA REAL (8)
+## Operativas, ejecutan de verdad en el mercado falso (8)
 `accept_ddjj`, `place_order`, `cancel_order`, `place_caucion`, `subscribe_fci`, `redeem_fci`, `create_stop_loss_or_take_profit`, `delete_stop_loss_or_take_profit`
 
 Flujo: validar, mostrar costos y DDJJ al usuario, confirmación explícita, ejecutar.

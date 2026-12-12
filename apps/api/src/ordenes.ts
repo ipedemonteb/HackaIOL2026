@@ -1,0 +1,114 @@
+// Órdenes contra IOL. Nada se ejecuta sin que el usuario confirme en el enlace:
+// el de IOL si la cuenta está en "Confirmar operaciones", o el nuestro si está en "Automático".
+import { randomUUID } from 'node:crypto'
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { Rechazo, type Prueba } from './canasta.ts'
+import { iol } from './iol.ts'
+import { iolMcp } from './iol-mcp.ts'
+
+const PUBLIC_URL = process.env.PUBLIC_URL ?? `http://localhost:${process.env.PORT ?? 3001}`
+const HISTORIAL = resolve(import.meta.dirname, '../../../data/ordenes.jsonl')
+const VENCE_MS = 5 * 60_000
+
+export type Mercado = 'BCBA' | 'NYSE' | 'NASDAQ' | 'AMEX'
+
+export type OrdenIol = {
+  asset: string
+  market: Mercado
+  side: 'buy' | 'sell'
+  type: 'market' | 'limit'
+  settlement_term: 't0' | 't1'
+  quantity: number | null
+  amount: number | null
+  limit_price: number | null
+  rationale: string
+}
+
+type Validacion =
+  | { status: 'validated'; validation_id: string; warnings: string[] }
+  | { status: 'requires_confirmation'; confirmation_url: string; expires_at: string; warnings: string[] }
+  | { status: 'rejected'; messages: { code: string | null; message: string | null }[] }
+  | { status: 'requires_ddjj'; message: string }
+
+type Costos = { amount: Dinero; commission: Dinero; regulatory_fees: Record<string, Dinero> }
+type Dinero = { currency: string; value: number }
+
+export type Pendiente = { id: string; validationId: string; orden: OrdenIol; citas: Prueba[]; vence: number; costos: Costos | null }
+const pendientes = new Map<string, Pendiente>()
+
+/** Costos de IOL por REST (necesita IOL_USERNAME/IOL_PASSWORD). Si no hay, null: no se inventan. */
+async function estimarCostos(o: OrdenIol): Promise<Costos | null> {
+  const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' })
+  return iol<Costos>('/broker/orders/estimate', 'POST', {
+    symbol: o.asset,
+    market_id: o.market,
+    side: o.side,
+    order_type: o.type,
+    settlement_term: o.settlement_term.toUpperCase(),
+    due_date: hoy,
+    ...(o.quantity != null && { quantity: o.quantity }),
+    ...(o.amount != null && { notional: o.amount }),
+    ...(o.limit_price != null && { limit_price: o.limit_price }),
+  }).catch((err) => {
+    console.error('Costos no disponibles:', (err as Error).message)
+    return null
+  })
+}
+
+/** Total de costos (comisión + cargos), en la moneda de la comisión. */
+export function totalCostos(c: Costos | null): number | null {
+  if (!c) return null
+  const cargos = Object.values(c.regulatory_fees ?? {}).reduce((s, d) => s + (d?.value ?? 0), 0)
+  return Math.round((c.commission.value + cargos) * 100) / 100
+}
+
+/** Valida en IOL (no ejecuta) y devuelve el enlace donde el usuario confirma. */
+export async function validarOrden(orden: OrdenIol, citas: Prueba[]) {
+  const { result: v } = await iolMcp<{ result: Validacion }>('validate_order', orden)
+  if (v.status === 'rejected') throw new Rechazo(`IOL rechazó la orden: ${v.messages.map((m) => m.message ?? m.code).join(' ')}`)
+  if (v.status === 'requires_ddjj')
+    throw new Rechazo('IOL pide una declaración jurada para esta operación. El usuario tiene que leerla y aceptarla; nosotros no la aceptamos por él.')
+  const costos = await estimarCostos(orden)
+  if (v.status === 'requires_confirmation') return { link: v.confirmation_url, vence: v.expires_at, costos, avisos: v.warnings }
+
+  const id = randomUUID()
+  const vence = Date.now() + VENCE_MS
+  pendientes.set(id, { id, validationId: v.validation_id, orden, citas, vence, costos })
+  return { link: `${PUBLIC_URL}/api/ordenes/${id}`, vence: new Date(vence).toISOString(), costos, avisos: v.warnings }
+}
+
+export function ordenPendiente(id: string) {
+  const p = pendientes.get(id)
+  if (p && p.vence < Date.now()) pendientes.delete(id)
+  return pendientes.get(id)
+}
+
+/** Solo desde el enlace de confirmación: el usuario tocó "Confirmar". */
+export async function confirmarOrden(id: string) {
+  const p = ordenPendiente(id)
+  if (!p) return { estado: 'vencida' as const, mensaje: 'La orden no existe o venció. Pedile a tu IA que la vuelva a preparar.' }
+  pendientes.delete(id) // un solo uso
+  const { result } = await iolMcp<{ result: { status: 'placed'; order_id: string } | { status: 'rejected'; messages: { message: string | null }[] } }>(
+    'place_order',
+    { validation_id: p.validationId, ...p.orden },
+  )
+  if (result.status === 'rejected') return { estado: 'rechazada' as const, mensaje: `IOL rechazó la orden: ${result.messages.map((m) => m.message).join(' ')}` }
+  mkdirSync(dirname(HISTORIAL), { recursive: true })
+  appendFileSync(HISTORIAL, JSON.stringify({ order_id: result.order_id, fecha: new Date().toISOString(), orden: p.orden, citas: p.citas }) + '\n')
+  return { estado: 'enviada' as const, order_id: result.order_id }
+}
+
+/** Órdenes confirmadas desde nuestro enlace, con las citas que las respaldaron y su estado en IOL. */
+export async function misOrdenes() {
+  let filas: { order_id: string; fecha: string; orden: OrdenIol; citas: Prueba[] }[] = []
+  try {
+    filas = readFileSync(HISTORIAL, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
+  } catch {}
+  return Promise.all(
+    filas.map(async (f) => ({
+      ...f,
+      estado_iol: await iolMcp('get_order_status', { order_id: Number(f.order_id) }).catch((e) => ({ error: (e as Error).message })),
+    })),
+  )
+}
