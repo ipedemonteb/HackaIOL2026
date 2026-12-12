@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Ban, BadgeCheck, Check, ClipboardCheck, FileText, Minus, Plus, Quote, RefreshCw, SearchX, Users } from 'lucide-react'
+import { Ban, BadgeCheck, Check, ClipboardCheck, FileText, Minus, Plus, Quote, RefreshCw, SearchX, Send, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Chip, EstadoVacio, ErrorVisible, LinkFuente, LoginNecesario, Meta, Pagina, Volver } from '@/components/piezas'
@@ -11,6 +11,7 @@ const EVENTO_LABEL: Record<Evento['tipo'], string> = {
   agregada: 'Prueba agregada',
   rechazada: 'Rechazada',
   orden_preparada: 'Orden preparada',
+  orden_enviada: 'Orden enviada',
 }
 
 const claveP = (p: Prueba) => `p|${p.ticker}|${p.relacion}|${p.cita}`
@@ -344,6 +345,7 @@ const EVENTO_ESTILO: Record<Evento['tipo'], { icono: React.ReactNode; punto: str
     punto: 'bg-primary text-primary-foreground',
     etiqueta: 'text-foreground',
   },
+  orden_enviada: { icono: <Send className="size-3" strokeWidth={2.5} />, punto: 'bg-favor text-white', etiqueta: 'text-favor' },
 }
 
 function EventoItem({ evento: ev, nuevo }: { evento: Evento; nuevo: boolean }) {

@@ -53,7 +53,7 @@ export type Prueba = {
 
 export type Evento = {
   hora: string
-  tipo: 'agregada' | 'rechazada' | 'orden_preparada'
+  tipo: 'agregada' | 'rechazada' | 'orden_preparada' | 'orden_enviada'
   ticker: string | null
   detalle: string
 }

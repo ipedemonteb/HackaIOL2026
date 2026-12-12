@@ -2,7 +2,7 @@
 // el de IOL si la cuenta está en "Confirmar operaciones", o el nuestro si está en "Automático".
 import { randomUUID } from 'node:crypto'
 import { guardar, leerTodos } from './almacen.ts'
-import { Rechazo, type Prueba } from './canasta.ts'
+import { anotar, Rechazo, verCanasta, type Prueba } from './canasta.ts'
 import { PUBLIC_URL } from './config.ts'
 import { iol } from './iol.ts'
 import { iolMcp, sesionActual, type SesionIol } from './iol-mcp.ts'
@@ -34,7 +34,10 @@ type Costos = { amount: Dinero; commission: Dinero; regulatory_fees: Record<stri
 export const AVISO_COSTOS = 'Costos estimados con una cuenta de referencia: la comisión de tu cuenta puede ser distinta.'
 type Dinero = { currency: string; value: number }
 
-export type Pendiente = { id: string; validationId: string; orden: OrdenIol; citas: Prueba[]; vence: number; costos: Costos | null; sesion: SesionIol }
+export type Pendiente = {
+  id: string; validationId: string; orden: OrdenIol; citas: Prueba[]; vence: number; costos: Costos | null; sesion: SesionIol
+  canastaId?: string
+}
 const pendientes = new Map<string, Pendiente>()
 
 /** Costos de IOL por REST (necesita IOL_USERNAME/IOL_PASSWORD). Si no hay, null: no se inventan. */
@@ -64,7 +67,7 @@ export function totalCostos(c: Costos | null): number | null {
 }
 
 /** Valida en IOL (no ejecuta) y devuelve el enlace donde el usuario confirma. */
-export async function validarOrden(orden: OrdenIol, citas: Prueba[]) {
+export async function validarOrden(orden: OrdenIol, citas: Prueba[], canastaId?: string) {
   const { result: v } = await iolMcp<{ result: Validacion }>('validate_order', orden)
   if (v.status === 'rejected') throw new Rechazo(`IOL rechazó la orden: ${v.messages.map((m) => m.message ?? m.code).join(' ')}`)
   if (v.status === 'requires_ddjj')
@@ -75,7 +78,7 @@ export async function validarOrden(orden: OrdenIol, citas: Prueba[]) {
 
   const id = randomUUID()
   const vence = Date.now() + VENCE_MS
-  pendientes.set(id, { id, validationId: v.validation_id, orden, citas, vence, costos, sesion: sesionActual() })
+  pendientes.set(id, { id, validationId: v.validation_id, orden, citas, vence, costos, sesion: sesionActual(), canastaId })
   return { link: `${PUBLIC_URL}/api/ordenes/${id}`, vence: new Date(vence).toISOString(), costos, avisos }
 }
 
@@ -94,13 +97,40 @@ export async function confirmarOrden(id: string) {
     'place_order',
     { validation_id: p.validationId, ...p.orden },
   )
-  if (result.status === 'rejected') return { estado: 'rechazada' as const, mensaje: `IOL rechazó la orden: ${result.messages.map((m) => m.message).join(' ')}` }
-  const fila: Confirmada = { usuario: p.sesion.usuario, order_id: result.order_id, fecha: new Date().toISOString(), orden: p.orden, citas: p.citas }
+  // En la bitácora de la canasta de donde salió, con el ticker de sus citas
+  const enCanasta = (evento: Parameters<typeof anotar>[1]) => {
+    if (!p.canastaId) return
+    try {
+      anotar(verCanasta(p.canastaId), evento)
+    } catch (err) {
+      console.error('No se pudo anotar en la canasta:', (err as Error).message)
+    }
+  }
+  const ticker = p.citas[0]?.ticker ?? p.orden.asset
+  if (result.status === 'rejected') {
+    const mensaje = `IOL rechazó la orden: ${result.messages.map((m) => m.message).join(' ')}`
+    enCanasta({ tipo: 'rechazada', ticker, detalle: `Al confirmar: ${mensaje}` })
+    return { estado: 'rechazada' as const, mensaje }
+  }
+  const fila: Confirmada = {
+    usuario: p.sesion.usuario, order_id: result.order_id, fecha: new Date().toISOString(), orden: p.orden, citas: p.citas,
+    canasta_id: p.canastaId,
+  }
   guardar(`orden:${result.order_id}`, fila)
+  const monto = p.orden.amount != null ? ` por ${p.orden.amount.toLocaleString('es-AR')}` : ''
+  enCanasta({
+    tipo: 'orden_enviada',
+    ticker,
+    detalle: `${p.orden.side === 'buy' ? 'Compra' : 'Venta'}${monto} confirmada por el usuario y enviada a IOL (orden n.º ${result.order_id}).`,
+  })
   return { estado: 'enviada' as const, order_id: result.order_id }
 }
 
-type Confirmada = { usuario?: string; order_id: string; fecha: string; orden: OrdenIol; citas: Prueba[] }
+type Confirmada = { usuario?: string; order_id: string; fecha: string; orden: OrdenIol; citas: Prueba[]; canasta_id?: string }
+
+/** order_id → canasta de donde salió, para las órdenes que confirmó el usuario desde nuestro enlace */
+export const origenDeOrdenes = (usuario: string) =>
+  new Map(leerTodos<Confirmada>('orden:').filter((f) => f.usuario === usuario).map((f) => [String(f.order_id), f.canasta_id ?? null]))
 
 /** Órdenes del usuario confirmadas desde nuestro enlace, con las citas que las respaldaron y su estado en IOL. */
 export async function misOrdenes() {

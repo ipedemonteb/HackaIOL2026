@@ -9,7 +9,7 @@ import { conSesion, equipo, IolLoginRequired, iolMcp, iolStatus, nuevaSesion, se
 import { PUBLIC_URL, WEB_URL } from './config.ts'
 import { combinar } from './mcp.ts'
 import { cotizar } from './mercado.ts'
-import type { Mercado } from './ordenes.ts'
+import { origenDeOrdenes, type Mercado } from './ordenes.ts'
 
 const MERCADOS = ['BCBA', 'NYSE', 'NASDAQ', 'AMEX'] as const
 const SEGURA = PUBLIC_URL.startsWith('https://')
@@ -186,11 +186,49 @@ web.get('/cartera', async (c) => {
   return c.json(await sesion.llamar('get_portfolio', { currency }))
 })
 
+// Compras y ventas de get_activities: la orden trae qué y cuándo; su movimiento, lo ejecutado
+type Operacion = {
+  transaction_id: number; order_date: string; type: string; status: string; symbol: string; description: string
+  market: string; currency: string; quantity: number; price: number; amount: number
+}
+type Movimiento = { movement_account_id: number; asset_quantity: number; asset_price: number; amount: number; settlement_date: string }
+
+web.get('/historial', async (c) => {
+  const { sesion, usuario: u } = usuario(c)
+  const dias = [30, 90, 365].includes(Number(c.req.query('dias'))) ? Number(c.req.query('dias')) : 30
+  const hoy = new Date()
+  const r = await sesion.llamar<{ operations?: Operacion[]; movements?: Movimiento[] }>('get_activities', {
+    start_date: isoDia(new Date(hoy.getTime() - dias * 86_400_000)), end_date: isoDia(hoy),
+  })
+  const movs = new Map((r.movements ?? []).map((m) => [m.movement_account_id, m]))
+  const deCanasta = origenDeOrdenes(u)
+  const ideas = new Map(canastasDe(u).map((k) => [k.id, k.idea]))
+  const operaciones = (r.operations ?? [])
+    .map((o) => {
+      const m = movs.get(o.transaction_id)
+      return {
+        id: o.transaction_id, fecha: o.order_date, tipo: o.type, estado: o.status,
+        simbolo: o.symbol, descripcion: o.description, mercado: o.market, moneda: o.currency,
+        // Las órdenes por monto vienen con cantidad y precio 0: lo real está en el movimiento
+        cantidad: m?.asset_quantity || o.quantity || null,
+        precio: m?.asset_price || o.price || null,
+        monto: m ? Math.abs(m.amount) : o.amount || null,
+        liquidacion: m?.settlement_date ?? null,
+        // Manual: hecha en IOL o por la IA sin pasar por el enlace de una canasta
+        origen: deCanasta.has(String(o.transaction_id)) ? ('canasta' as const) : ('manual' as const),
+        canasta_id: deCanasta.get(String(o.transaction_id)) ?? null,
+        canasta_idea: ideas.get(deCanasta.get(String(o.transaction_id)) ?? '') ?? null,
+      }
+    })
+    .sort((a, b) => b.fecha.localeCompare(a.fecha))
+  return c.json({ dias, operaciones })
+})
+
 web.onError((err, c) => {
   if (err instanceof NoLogueado) return c.json({ error: err.message }, 401)
   if (err instanceof IolLoginRequired) {
     // En rutas públicas falta la cuenta del equipo, no es la sesión de quien mira
-    const privada = ['/api/cartera', '/api/canasta'].some((r) => c.req.path.startsWith(r))
+    const privada = ['/api/cartera', '/api/canasta', '/api/historial'].some((r) => c.req.path.startsWith(r))
     return privada
       ? c.json({ error: 'Tu sesión de IOL venció. Volvé a entrar.' }, 401)
       : c.json({ error: 'Precios de IOL no disponibles: la cuenta del equipo no está vinculada.' }, 503)

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Chip, ErrorVisible, LoginNecesario, Pagina, Variacion } from '@/components/piezas'
+import { Historial } from '@/components/historial'
 import { api, ErrorApi, fmtNumero, fmtPct } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -364,6 +365,8 @@ export default function Cartera() {
           )}
         </div>
       </section>
+
+      <Historial />
     </Pagina>
   )
 }

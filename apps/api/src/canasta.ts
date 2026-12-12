@@ -15,7 +15,7 @@ export type Prueba = Pick<Fragmento, 'titulo' | 'fuente' | 'fecha' | 'link'> & {
   /** Se calcula al mostrar (conPosterior), no se guarda en la canasta: puede salir otro balance después */
   posterior?: Posterior
 }
-export type Evento = { hora: string; tipo: 'agregada' | 'rechazada' | 'orden_preparada'; ticker: string | null; detalle: string }
+export type Evento = { hora: string; tipo: 'agregada' | 'rechazada' | 'orden_preparada' | 'orden_enviada'; ticker: string | null; detalle: string }
 export type Canasta = {
   id: string
   /** La idea del usuario, en sus palabras, si la IA la mandó */

@@ -36,7 +36,7 @@ export type OrdenPreparada = {
 }
 
 /** Compra a precio de mercado por monto. Valida en IOL y devuelve el enlace de confirmación. */
-export async function prepararOrden(i: Operable, monto: number, citas: Prueba[] = []): Promise<OrdenPreparada> {
+export async function prepararOrden(i: Operable, monto: number, citas: Prueba[] = [], canastaId?: string): Promise<OrdenPreparada> {
   if (i.clase === 'fondo') throw new Rechazo(`${i.nombre} es un fondo: suscribirlo desde acá todavía no está conectado.`)
   const r = await validarOrden(
     {
@@ -51,6 +51,7 @@ export async function prepararOrden(i: Operable, monto: number, citas: Prueba[] 
       rationale: 'unspecified',
     },
     citas,
+    canastaId,
   )
   const costos = totalCostos(r.costos)
   return {

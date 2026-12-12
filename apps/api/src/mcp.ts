@@ -261,7 +261,7 @@ function crearServidor() {
             listas.map(async ({ i, monto, citas }) => {
               const datos = { ticker: i.ticker, nombre: i.nombre, simbolo: i.iol.simbolo, mercado: i.iol.mercado }
               try {
-                const o = await prepararOrden(i, monto, citas)
+                const o = await prepararOrden(i, monto, citas, canasta.id)
                 anotar(canasta, {
                   tipo: 'orden_preparada',
                   ticker: i.ticker,
