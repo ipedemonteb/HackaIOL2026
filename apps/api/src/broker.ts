@@ -26,9 +26,9 @@ export async function cotizar(i: Operable): Promise<Cotizacion> {
 export type OrdenPreparada = {
   moneda: string
   monto: number
-  /** Comisión + cargos que estima IOL. null si no se pudo estimar */
-  costos: number | null
-  total: number | null
+  /** Comisión + cargos que estima IOL */
+  costos: number
+  total: number
   /** Enlace de un solo uso donde el usuario confirma. null si no se pudo obtener */
   link_confirmacion: string | null
   vence: string
@@ -55,10 +55,10 @@ export async function prepararOrden(i: Operable, monto: number, citas: Prueba[] 
   )
   const costos = totalCostos(r.costos)
   return {
-    moneda: r.costos?.amount.currency ?? 'ARS',
+    moneda: r.costos.amount.currency,
     monto,
     costos,
-    total: costos == null ? null : monto + costos,
+    total: monto + costos,
     link_confirmacion: r.link,
     vence: r.vence,
     avisos: r.avisos,

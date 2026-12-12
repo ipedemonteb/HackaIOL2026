@@ -391,7 +391,7 @@ function crearServidor() {
                 anotar(canasta, {
                   tipo: 'orden_preparada',
                   ticker: i.ticker,
-                  detalle: `Compra por ${o.moneda} ${monto.toLocaleString('es-AR')}${o.costos == null ? '' : `, costos estimados ${o.costos.toLocaleString('es-AR')}`}. Pendiente de confirmación del usuario.`,
+                  detalle: `Compra por ${o.moneda} ${monto.toLocaleString('es-AR')}, costos estimados ${o.costos.toLocaleString('es-AR')}. Pendiente de confirmación del usuario.`,
                 })
                 return { ...datos, ...o, citas }
               } catch (err) {

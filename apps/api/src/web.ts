@@ -1,26 +1,24 @@
 // Rutas que usa la web. Públicas: lo nuestro + market data con la cuenta del equipo.
 // Privadas: lo de cada usuario, con su propia sesión de IOL ("Entrar con IOL").
 import { Hono, type Context } from 'hono'
-import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import { deleteCookie } from 'hono/cookie'
 import { Ajena, canastaDe, canastasDe, Rechazo, type Canasta } from './canasta.ts'
 import { buscar, conPosterior, DATOS_DE_PRUEBA, novedades, type Fragmento } from './evidencia.ts'
 import { buscarInstrumento, vigentes, type Instrumento } from './instrumentos.ts'
-import { conSesion, equipo, IolLoginRequired, iolMcp, iolStatus, nuevaSesion, sesionDeToken, type SesionIol } from './iol-mcp.ts'
-import { PUBLIC_URL, WEB_URL } from './config.ts'
+import { conSesion, equipo, IolLoginRequired, iolMcp, iolStatus, nuevaSesion, type SesionIol } from './iol-mcp.ts'
+import { WEB_URL } from './config.ts'
 import { combinar } from './mcp.ts'
 import { cotizar } from './mercado.ts'
+import { guardarSesion, irAlLogin, PREFIJO_WEB, sesionDe } from './navegador.ts'
 import { origenDeOrdenes, type Mercado } from './ordenes.ts'
 
 const MERCADOS = ['BCBA', 'NYSE', 'NASDAQ', 'AMEX'] as const
-const SEGURA = PUBLIC_URL.startsWith('https://')
 
 class NoLogueado extends Error {
   constructor() {
     super('Necesitás entrar con IOL.')
   }
 }
-
-const sesionDe = (c: Context): SesionIol | undefined => sesionDeToken(getCookie(c, 'sid'))
 
 function usuario(c: Context): { sesion: SesionIol; usuario: string } {
   const sesion = sesionDe(c)
@@ -144,13 +142,13 @@ web.get('/auth/login', async (c) => {
   const volver = pedido.startsWith('/') && !pedido.startsWith('//') ? pedido : '/'
   let sesion = sesionDe(c)
   if (!sesion) {
-    const nueva = nuevaSesion()
+    const nueva = nuevaSesion(PREFIJO_WEB)
     sesion = nueva.sesion
-    setCookie(c, 'sid', nueva.token, { httpOnly: true, sameSite: 'Lax', secure: SEGURA, path: '/', maxAge: 60 * 60 * 24 * 7 })
+    guardarSesion(c, nueva.token)
   }
   sesion.alTerminar = () => `${WEB_URL}${volver}`
   const url = sesion.usuario ? undefined : await sesion.loginUrl()
-  return c.redirect(url ? url.href : `${WEB_URL}${volver}`)
+  return url ? irAlLogin(c, url) : c.redirect(`${WEB_URL}${volver}`)
 })
 
 web.post('/auth/salir', (c) => {

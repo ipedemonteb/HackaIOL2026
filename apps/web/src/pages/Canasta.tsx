@@ -15,6 +15,7 @@ const EVENTO_LABEL: Record<Evento['tipo'], string> = {
   orden_preparada: 'Orden preparada',
   orden_enviada: 'Orden enviada',
   orden_vencida: 'Enlace vencido',
+  orden_sin_respuesta: 'Sin respuesta de IOL',
 }
 
 const claveP = (p: Prueba) => `p|${p.ticker}|${p.relacion}|${p.cita}`
@@ -352,6 +353,7 @@ const EVENTO_ESTILO: Record<Evento['tipo'], { icono: React.ReactNode; punto: str
   },
   orden_enviada: { icono: <Send className="size-3" strokeWidth={2.5} />, punto: 'bg-favor text-white', etiqueta: 'text-favor' },
   orden_vencida: { icono: <TimerOff className="size-3" strokeWidth={2.5} />, punto: 'bg-aviso text-white', etiqueta: 'text-aviso' },
+  orden_sin_respuesta: { icono: <TimerOff className="size-3" strokeWidth={2.5} />, punto: 'bg-aviso text-white', etiqueta: 'text-aviso' },
 }
 
 function EventoItem({ evento: ev, nuevo }: { evento: Evento; nuevo: boolean }) {

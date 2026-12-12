@@ -4,7 +4,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash, randomBytes } from 'node:crypto'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
+import { UnauthorizedError, type OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { OAuthClientInformationMixed, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { borrar, guardar, leer } from './almacen.ts'
@@ -141,7 +141,9 @@ export class SesionIol {
   }
 
   async llamar<T = unknown>(name: string, args: Record<string, unknown> = {}): Promise<T> {
-    const res = await (await this.getClient()).callTool({ name, arguments: args })
+    const res = await (await this.getClient()).callTool({ name, arguments: args }).catch((err) => {
+      throw err instanceof UnauthorizedError ? new IolLoginRequired() : err
+    })
     const text = (res.content as { type: string; text?: string }[] | undefined)
       ?.filter((p) => p.type === 'text')
       .map((p) => p.text)
@@ -163,8 +165,8 @@ export const equipo = new SesionIol(EQUIPO)
 const sesiones = new Map<string, SesionIol>()
 const claveDe = (token: string) => `sesion:${createHash('sha256').update(token).digest('hex')}`
 
-export function nuevaSesion(): { token: string; sesion: SesionIol } {
-  const token = randomBytes(32).toString('base64url')
+export function nuevaSesion(prefijo = ''): { token: string; sesion: SesionIol } {
+  const token = prefijo + randomBytes(32).toString('base64url')
   const sesion = new SesionIol(claveDe(token))
   sesiones.set(claveDe(token), sesion)
   return { token, sesion }

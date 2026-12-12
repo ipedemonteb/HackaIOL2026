@@ -5,7 +5,7 @@ import { guardar, leerTodos } from './almacen.ts'
 import { anotar, Rechazo, verCanasta, type Prueba } from './canasta.ts'
 import { PUBLIC_URL } from './config.ts'
 import { iol } from './iol.ts'
-import { iolMcp, sesionActual, type SesionIol } from './iol-mcp.ts'
+import { IolLoginRequired, iolMcp, sesionActual, type SesionIol } from './iol-mcp.ts'
 
 const VENCE_MS = 5 * 60_000
 
@@ -35,15 +35,15 @@ export const AVISO_COSTOS = 'Costos estimados con una cuenta de referencia: la c
 type Dinero = { currency: string; value: number }
 
 export type Pendiente = {
-  id: string; validationId: string; orden: OrdenIol; citas: Prueba[]; vence: number; costos: Costos | null; sesion: SesionIol
+  id: string; validationId: string; orden: OrdenIol; citas: Prueba[]; vence: number; costos: Costos; sesion: SesionIol
   canastaId?: string
 }
 const pendientes = new Map<string, Pendiente>()
 
-/** Costos de IOL por REST (necesita IOL_USERNAME/IOL_PASSWORD). Si no hay, null: no se inventan. */
-async function estimarCostos(o: OrdenIol): Promise<Costos | null> {
+/** Costos de IOL por REST (necesita IOL_USERNAME/IOL_PASSWORD). Sin costos no hay enlace: no se inventan. */
+async function estimarCostos(o: OrdenIol): Promise<Costos> {
   const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' })
-  return iol<Costos>('/broker/orders/estimate', 'POST', {
+  const pedir = () => iol<Costos>('/broker/orders/estimate', 'POST', {
     symbol: o.asset,
     market_id: o.market,
     side: o.side,
@@ -53,15 +53,15 @@ async function estimarCostos(o: OrdenIol): Promise<Costos | null> {
     ...(o.quantity != null && { quantity: o.quantity }),
     ...(o.amount != null && { notional: o.amount }),
     ...(o.limit_price != null && { limit_price: o.limit_price }),
-  }).catch((err) => {
+  })
+  return pedir().catch(pedir).catch((err) => {
     console.error('Costos no disponibles:', (err as Error).message)
-    return null
+    throw new Rechazo('IOL no pudo calcular los costos en este momento. Sin costos a la vista no se prepara la orden: probá de nuevo en un rato.')
   })
 }
 
 /** Total de costos (comisión + cargos), en la moneda de la comisión. */
-export function totalCostos(c: Costos | null): number | null {
-  if (!c) return null
+export function totalCostos(c: Costos): number {
   const cargos = Object.values(c.regulatory_fees ?? {}).reduce((s, d) => s + (d?.value ?? 0), 0)
   return Math.round((c.commission.value + cargos) * 100) / 100
 }
@@ -73,7 +73,7 @@ export async function validarOrden(orden: OrdenIol, citas: Prueba[], canastaId?:
   if (v.status === 'requires_ddjj')
     throw new Rechazo('IOL pide una declaración jurada para esta operación. El usuario tiene que leerla y aceptarla; nosotros no la aceptamos por él.')
   const costos = await estimarCostos(orden)
-  const avisos = costos ? [...v.warnings, AVISO_COSTOS] : v.warnings
+  const avisos = [...v.warnings, AVISO_COSTOS]
   if (v.status === 'requires_confirmation') return { link: v.confirmation_url, vence: v.expires_at, costos, avisos }
 
   const id = randomUUID()
@@ -120,11 +120,19 @@ export async function confirmarOrden(id: string) {
   const p = ordenPendiente(id)
   if (!p) return { estado: 'vencida' as const, mensaje: 'La orden no existe o venció. Pedile a tu IA que la vuelva a preparar.' }
   pendientes.delete(id) // un solo uso
-  const { result } = await p.sesion.llamar<{ result: { status: 'placed'; order_id: string } | { status: 'rejected'; messages: { message: string | null }[] } }>(
-    'place_order',
-    { validation_id: p.validationId, ...p.orden },
-  )
   const ticker = tickerDe(p)
+  let result: Enviada
+  try {
+    ;({ result } = await p.sesion.llamar<{ result: Enviada }>('place_order', { validation_id: p.validationId, ...p.orden }))
+  } catch (err) {
+    console.error('Falló place_order:', (err as Error).message)
+    // Sin sesión IOL no recibió nada. Con cualquier otro error no se sabe: no hay que invitar a repetir la compra
+    const mensaje = err instanceof IolLoginRequired
+      ? 'La orden no se envió: la sesión de IOL de tu IA venció. Volvé a conectarla y pedile que la prepare de nuevo.'
+      : 'IOL no confirmó si recibió la orden. Antes de volver a intentar, fijate en IOL si figura entre tus órdenes.'
+    enCanasta(p, { tipo: err instanceof IolLoginRequired ? 'rechazada' : 'orden_sin_respuesta', ticker, detalle: `${operacion(p)}: ${mensaje}` })
+    return { estado: 'fallida' as const, mensaje }
+  }
   if (result.status === 'rejected') {
     const mensaje = `IOL rechazó la orden: ${result.messages.map((m) => m.message).join(' ')}`
     enCanasta(p, { tipo: 'rechazada', ticker, detalle: `Al confirmar: ${mensaje}` })
@@ -142,6 +150,8 @@ export async function confirmarOrden(id: string) {
   })
   return { estado: 'enviada' as const, order_id: result.order_id }
 }
+
+type Enviada = { status: 'placed'; order_id: string } | { status: 'rejected'; messages: { message: string | null }[] }
 
 type Confirmada = { usuario?: string; order_id: string; fecha: string; orden: OrdenIol; citas: Prueba[]; canasta_id?: string }
 

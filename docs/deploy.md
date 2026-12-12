@@ -46,6 +46,7 @@ GitHub Actions (cada día) ─────┼──► Postgres de Render ──
 | MCP con `?clave=<TEAM_KEY>` | La del equipo. Plan B para la demo: esa URL es un secreto |
 
 - **Cómo funciona:** nuestro server hace de OAuth para la IA (`oauth.ts`) y manda el login a IOL (`iol-mcp.ts`). El token que recibe la IA identifica la sesión de IOL de esa persona.
+- **Confirmar una orden:** nuestro enlace pide entrar en la web con la misma cuenta de IOL que usa la IA. El enlace solo no alcanza, y sin costos estimados no se genera.
 - **Canastas:** nacen con el dueño que las creó. Otra cuenta no las puede ver ni usar.
 - **IAs habilitadas:** Claude, ChatGPT, Cursor, VS Code y las que corren en la propia computadora. La lista está en `oauth.ts`.
 - **Qué se guarda (`almacen.ts`):** sesiones, canastas y órdenes confirmadas, cifradas con `TEAM_KEY`, en Postgres. Si se cambia `TEAM_KEY`, se pierde todo eso. En local va a `data/almacen.json`.

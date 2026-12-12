@@ -6,6 +6,7 @@ import { cors } from 'hono/cors'
 import { cifrar, descifrar } from './almacen.ts'
 import { PUBLIC_URL } from './config.ts'
 import { nuevaSesion } from './iol-mcp.ts'
+import { irAlLogin } from './navegador.ts'
 
 export const RECURSO = `${PUBLIC_URL}/api/mcp`
 export const METADATA = `${PUBLIC_URL}/.well-known/oauth-protected-resource/api/mcp`
@@ -90,7 +91,7 @@ oauth.get('/oauth/authorize', async (c) => {
     return destino.href
   }
   const url = await sesion.loginUrl()
-  return url ? c.redirect(url.href) : c.text('IOL no respondió el login. Probá de nuevo.', 502)
+  return url ? irAlLogin(c, url) : c.text('IOL no respondió el login. Probá de nuevo.', 502)
 })
 
 oauth.post('/oauth/token', async (c) => {
